@@ -1,25 +1,35 @@
-/* Navigation changes visibility only; financial data and forms stay mounted. */
-(()=>{'use strict';
- const modules={settings:{title:'Configurações',panels:['settings-categories']},overview:{title:'Visão geral',panels:[]},money:{title:'Meu dinheiro',panels:['settings-money']},bills:{title:'Contas e pagamentos',panels:['settings-bills','settings-payments']},cards:{title:'Cartões e faturas',panels:['settings-cards']},goals:{title:'Cofrinhos',panels:['settings-goals']},simulations:{title:'Simulações',panels:['settings-income-simulation','settings-purchase','settings-loan']}};
- const buttons=[...document.querySelectorAll('[data-module]')];
- const panels=[...document.querySelectorAll('#plan > .card')].filter(x=>x.id!=='syncNotice');let current='overview';
- function select(name){
-  if(name===undefined)return;
-  document.getElementById("mobileModule").value=name||"";
-  for(const button of buttons){if(button.dataset.module===name)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current')}
-  if(name&&modules[name])current=name;
+/* Separate screens with browser history. Forms remain mounted to preserve drafts. */
+(()=>{'use strict';const $=id=>document.getElementById(id),plan=$('plan');
+ const roots={overview:'Visão geral',money:'Meu dinheiro',bills:'Contas e pagamentos',cards:'Cartões e faturas',goals:'Cofrinhos',simulations:'Simulações',settings:'Configurações',expenses:'Lançamentos'};
+ const screens={overview:{title:roots.overview},money:{title:roots.money,panel:'settings-money'},bills:{title:roots.bills,panel:'settings-bills'},'bills/new':{title:'Nova conta',panel:'screen-bill-new',parent:'bills'},'bills/payments':{title:'Pagamentos do mês',panel:'settings-payments',parent:'bills'},cards:{title:roots.cards,panel:'settings-cards'},'cards/new':{title:'Novo cartão',panel:'screen-card-new',parent:'cards'},'cards/history':{title:'Registrar pagamento anterior',panel:'screen-history',parent:'cards'},goals:{title:roots.goals,panel:'settings-goals'},'goals/new':{title:'Novo cofrinho',panel:'screen-goal-new',parent:'goals'},simulations:{title:roots.simulations,panel:'screen-simulations'},'simulations/income':{title:'Simular entradas',panel:'settings-income-simulation',parent:'simulations'},'simulations/purchase':{title:'Simular compra',panel:'settings-purchase',parent:'simulations'},'simulations/loan':{title:'Simular empréstimo',panel:'settings-loan',parent:'simulations'},settings:{title:roots.settings,panel:'screen-settings'},'settings/categories':{title:'Minhas categorias',panel:'settings-categories',parent:'settings'},expenses:{title:roots.expenses,panel:'screen-expenses'}};
+ function panel(id,title){const e=document.createElement('div');e.id=id;e.className='card module-page';const h=document.createElement('h2');h.textContent=title;e.append(h);plan.append(e);return e}
+ function link(host,title,path,note){const a=document.createElement('a');a.href='#'+path;a.className='item screen-link';const strong=document.createElement('strong');strong.textContent=title;const p=document.createElement('span');p.textContent=note||'Abrir tela';a.append(strong,p);host.append(a);return a}
+ function split(sourceId,lastId,id,title){const source=$(sourceId),target=panel(id,title);let node=source.children[1];while(node){const next=node.nextElementSibling;target.append(node);if(node.id===lastId)break;node=next}return target}
+ split('settings-bills','billError','screen-bill-new','Cadastrar conta');link($('settings-bills'),'Adicionar conta','bills/new');link($('settings-bills'),'Pagamentos do mês','bills/payments');
+ split('settings-cards','cardError','screen-card-new','Cadastrar cartão');link($('settings-cards'),'Adicionar cartão','cards/new');
+ split('settings-goals','goalError','screen-goal-new','Criar cofrinho');link($('settings-goals'),'Adicionar cofrinho','goals/new');
+ const cardDetail=panel('screen-card-detail','Fatura do cartão'),cardInfo=document.createElement('p');cardInfo.id='screenCardInfo';cardDetail.append(cardInfo,$('invoiceDetails'));const historyPanel=panel('screen-history','Registrar pagamento anterior');let n=$('settings-cards').querySelector('h3');while(n){const next=n.nextElementSibling;if(n.tagName==='A')break;if(n.id==='historyPayments'){cardDetail.append(n);break}historyPanel.append(n);n=next}link(cardDetail,'Registrar pagamento anterior','cards/history');
+ const simulation=panel('screen-simulations','O que deseja simular?');link(simulation,'Entrada de dinheiro','simulations/income','Teste uma renda extra ou outro recebimento');link(simulation,'Compra','simulations/purchase','Confira o impacto de uma compra');link(simulation,'Empréstimo','simulations/loan','Calcule as parcelas de um empréstimo');
+ const settings=panel('screen-settings','Preferências');link(settings,'Minhas categorias','settings/categories','Escolha as categorias dos seus gastos');
+ const expenses=panel('screen-expenses','Lançamentos');const importing=document.querySelector('a[href="import.html"]');if(importing)expenses.append(importing.parentElement);expenses.append($('alert'));const pendingHeading=$('pending').previousElementSibling;expenses.append(pendingHeading,$('pending'));const recentHeading=$('recent').previousElementSibling;expenses.append(recentHeading,$('recent'));
+ // These duplicate widgets still receive calculation updates, but are not separate dashboard content.
+ const legacy=document.createElement('div');legacy.hidden=true;legacy.id='screen-legacy';for(const id of ['homeInvoices','homeDue']){const host=$(id);for(let i=0;i<(id==='homeInvoices'?2:1);i++)if(host.previousElementSibling)legacy.append(host.previousElementSibling);legacy.append(host)}plan.append(legacy);
+ const back=document.createElement('a');back.id='screenBack';back.className='screen-back';back.textContent='← Voltar';back.hidden=true;$('monthControl').before(back);
+ const menu=$('mobileModule');if(![...menu.options].some(x=>x.value==='expenses'))menu.add(new Option(roots.expenses,'expenses'));
+ const sidebar=document.querySelector('.module-buttons');const expenseButton=document.createElement('button');expenseButton.type='button';expenseButton.dataset.module='expenses';expenseButton.textContent=roots.expenses;sidebar.append(expenseButton);
+ let current='overview',rendering=false;
+ function route(){const raw=location.hash.slice(1);if(!raw)return 'overview';try{return decodeURI(raw)}catch{return 'overview'}}
+ function show(path){const dynamic=path.startsWith('cards/')&&!screens[path],cardId=dynamic?decodeURIComponent(path.slice(6)):null;const card=dynamic?window.financeCards?.find(x=>x.id===cardId):null;const screen=dynamic?{title:card?.name||'Cartão',panel:'screen-card-detail',parent:'cards'}:screens[path];if(!screen){go('overview',true);return}current=path;rendering=true;window.financeShow(path==='overview'?'home':'plan');rendering=false;select(path.split('/')[0]);
+  for(const e of plan.querySelectorAll(':scope > .card')){e.classList.add('module-page');e.hidden=e.id!=='syncNotice'&&e.id!==screen.panel}
+  $('heading').textContent=screen.title;back.hidden=!screen.parent;back.href='#'+(screen.parent||'overview');$('monthControl').hidden=['settings','settings/categories','cards/new','goals/new','bills/new'].includes(path);
+  if(dynamic){$('screenCardInfo').textContent=card?card.name+' · fecha dia '+card.close+' · vence dia '+card.due:'Carregando cartão…';let found=false;for(const invoice of $('invoiceDetails').children){invoice.hidden=invoice.dataset.cardId!==cardId;if(!invoice.hidden){found=true;invoice.open=true}}if(!found)$('screenCardInfo').textContent+=(card?' · Nenhuma cobrança neste mês.':'');for(const payment of $('historyPayments').children)payment.hidden=payment.dataset.cardId!==cardId;$('historyCard').value=cardId}
+  if(path==='simulations/income'){const details=$('incomeSimulationPanel');if(details)details.open=true}window.scrollTo(0,0);
  }
- function open(name){
-  const module=modules[name];if(!module)return;
-  window.financeShow(name==='overview'?'home':'plan');select(name);
-  for(const panel of panels){panel.classList.add('module-page');panel.hidden=!module.panels.includes(panel.id)}
-  document.getElementById('heading').textContent=module.title;
-  if(name==='simulations'){const simulation=document.getElementById('incomeSimulationPanel');if(simulation)simulation.open=true}
-  window.scrollTo({top:0,behavior:'instant'});
- }
- document.getElementById("mobileModule").onchange=e=>{if(e.target.value)open(e.target.value)};
- window.financeSetModule=select;window.financeOpenModule=open;
- for(const button of buttons)button.onclick=()=>open(button.dataset.module);
- document.getElementById('navPlan').onclick=()=>open('settings');
- open('overview');
+ function select(name){menu.value=name||'';for(const b of document.querySelectorAll('[data-module]')){if(b.dataset.module===name)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}}
+ function go(path,replace=false){if(!path)return;if(location.hash!=='#'+path)history[replace?'replaceState':'pushState'](null,'','#'+path);show(path)}
+ window.financeSetModule=name=>{if(rendering)return;if(name==='overview')go('overview');else if(name===null){select(null);back.hidden=false;back.href='#'+current;$('monthControl').hidden=true}};
+ window.financeOpenModule=go;window.financeOpenCard=id=>go('cards/'+encodeURIComponent(id));
+ menu.onchange=e=>go(e.target.value);for(const b of document.querySelectorAll('[data-module]'))b.onclick=()=>go(b.dataset.module);$('navPlan').onclick=()=>go('settings');$('navHome').onclick=()=>go('overview');
+ document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a)return;e.preventDefault();go(a.getAttribute('href').slice(1))});window.addEventListener('popstate',()=>show(route()));window.addEventListener('hashchange',()=>show(route()));window.addEventListener('finance:projection-ready',()=>{if(current.startsWith('cards/'))show(current)});
+ go(route(),true);
 })();
