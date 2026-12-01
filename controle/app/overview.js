@@ -12,14 +12,15 @@ const FinanceOverview=(()=>{
       const invoiceAmount=cash(entries.reduce((n,e)=>n+cents(e.amount),0));return {id:'cartao:'+card.id+':'+month,name:'Fatura '+card.name,kind:'cartao',amount:Math.max(0,invoiceAmount),credit:Math.min(0,invoiceAmount),date:entries[0]?.dueDate||dueAt(month,card.due),estimated:entries.some(x=>x.projected),hasEntries:entries.length>0};
     }).filter(x=>x.hasEntries);
   }
+  function receiptsForMonth(data,month){const rows=(data.receipts||[]).filter(x=>eligible(x,month));const overridden=new Set(rows.filter(x=>String(x.conta_id).startsWith('receita-mes:')).map(x=>x.conta_id.slice(12)));return rows.filter(x=>!overridden.has(x.id)&&x.conta_id!=='beneficio:flash'&&!/flash/i.test(x.nome))}
   function period(data,month){
     const referenceDate=data.cashDate||data.today,referenceMonth=referenceDate.slice(0,7),remaining=month===referenceMonth,issues=[];
-    const receipts=(data.receipts||[]).filter(x=>eligible(x,month)&&x.conta_id!=='beneficio:flash'&&!/flash/i.test(x.nome));
-    const futureReceipts=receipts.filter(x=>{if(!remaining)return true;if(x.recorrencia==='once'&&x.dia_recebimento==='a_confirmar')return true;const day=Number(x.dia_recebimento);return Number.isInteger(day)&&day>=1&&day<=31&&dueAt(month,day)>referenceDate});
+    const receipts=receiptsForMonth(data,month);
+    const futureReceipts=receipts.filter(x=>{if(!remaining)return true;if(x.dia_recebimento==='a_confirmar')return true;const day=Number(x.dia_recebimento);return Number.isInteger(day)&&day>=1&&day<=31&&dueAt(month,day)>referenceDate});
     // The reference balance already contains prior receipts; do not add a full salary twice.
     if(futureReceipts.some(x=>x.dia_recebimento==='a_confirmar'))issues.push('Há entradas previstas com data a confirmar. Elas entram no total do mês, mas podem chegar depois dos vencimentos.');
     const income=cash(futureReceipts.reduce((n,r)=>n+cents(r.valor_previsto),0));
-    const paid=(key)=>data.payments.find(p=>p.conta_a_pagar_id===key&&String(p.data_vencimento).slice(0,7)===month&&p.status==='pago');
+    const paid=(key)=>{const p=typeof FinancePayments!=='undefined'?FinancePayments.find(data.payments,key,month):[...data.payments].reverse().find(p=>p.conta_a_pagar_id===key&&String(p.data_vencimento).slice(0,7)===month&&p.status==='pago');return p?.status==='pago'?p:null};
     const allBills=data.bills.filter(b=>(!b.month||b.month<=month)&&(!b.end||month<=b.end)&&(String(b.repeat).startsWith('monthly')||b.month===month));
     const dueRows=[...allBills.map(b=>({id:b.id,name:b.name,kind:'conta',amount:b.amount,date:dueAt(month,b.day),estimated:b.repeat==='monthly_variable'})),...invoiceRows(data,month)].map(row=>{
       const payment=paid(row.id);const actual=payment&&Number.isFinite(Number(payment.valor_pago))?Number(payment.valor_pago):row.amount;
@@ -35,7 +36,7 @@ const FinanceOverview=(()=>{
     const unknown=data.records.filter(r=>(r.month===month||!r.month)&&(r.value===null||!Number.isFinite(Number(r.value))||!r.payment||r.payment==='Cartão de crédito'&&(!r.card||!r.installments||!r.date&&!r.importData||!data.cards.some(c=>c.name.toLowerCase()===r.card.toLowerCase()))));
     if(unknown.length)issues.push(unknown.length+' lançamento(s) podem alterar os valores por falta de valor, pagamento ou cartão.');
     if(included.some(x=>!x.date))issues.push('Há compromissos sem vencimento informado. Os valores já estão reservados.');
-    const unconfirmed=allBills.filter(b=>data.payments.some(p=>p.conta_a_pagar_id===b.id&&String(p.data_vencimento).slice(0,7)===month&&p.status==='a_confirmar'));
+    const unconfirmed=allBills.filter(b=>!paid(b.id)&&data.payments.some(p=>p.conta_a_pagar_id===b.id&&String(p.data_vencimento).slice(0,7)===month&&p.status==='a_confirmar'));
     if(unconfirmed.length)issues.push('Há pagamento(s) do mês a confirmar; foram considerados como compromisso.');
     if(!receipts.length&&!remaining)issues.push('Renda deste mês ainda não cadastrada.');
     const benefit=(data.receipts||[]).filter(x=>eligible(x,month)&&(x.conta_id==='beneficio:flash'||/flash/i.test(x.nome)));
@@ -48,6 +49,6 @@ const FinanceOverview=(()=>{
     const selectedEntry=timeline.find(x=>x.month===selectedMonth);const closing=selectedEntry?.closing??null;
     return {selected,closing,monthlyResult:selected.delta,opening:selected.remaining&&data.cashKnown?data.cash:null,referenceDate,referenceMonth,timeline:timeline.slice(0,7),cashKnown:data.cashKnown,carryIn:selected.remaining?(data.cashKnown?data.cash:null):selectedEntry&&closing!==null?cash(cents(closing)-cents(selected.delta)):null};
   }
-  return {calculate,period,invoiceRows,monthAt};
+  return {calculate,period,invoiceRows,monthAt,receiptsForMonth};
 })();
 if(typeof window!=='undefined')window.FinanceOverview=FinanceOverview;
