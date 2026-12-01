@@ -20,6 +20,11 @@ const FinanceSavings=(()=>{
   const now=month===current&&month===reference&&fresh?Math.min(planned,Math.max(0,cents(data.cash)-cents(selected.outflow)-cents(reserve))/100):0;
   return {now,planned,reserve,lowest,rows:future,fresh,referenceDate:data.cashDate,issues:[...new Set(rows.flatMap(p=>p.issues))]};
  }
- return {suggest};
+ function simulate(rows,amount,monthly=false){
+  if(!Number.isFinite(amount)||amount<0)throw Error('Informe um valor válido para guardar.');
+  let accumulated=0;
+  return rows.map((row,i)=>{const contribution=i===0||monthly?cents(amount):0;accumulated+=contribution;return {...row,contribution:contribution/100,totalSaved:accumulated/100,after:(cents(row.closing)-accumulated)/100,opening:(cents(row.closing)-cents(row.delta)-(accumulated-contribution))/100}});
+ }
+ return {suggest,simulate};
 })();
 if(typeof module!=='undefined')module.exports=FinanceSavings;
