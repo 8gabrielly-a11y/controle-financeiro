@@ -6,6 +6,7 @@ window.FinanceRemote=(()=>{
     const response=await FinanceBridge.fetch('/api/sheets',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action,collection,record,id})});
     const result=await response.json();
     if(!result.ok)throw Error(result.error||'Falha na sincronização');
+    if(action==='list'&&Array.isArray(result.records))result.records=result.records.filter(r=>r.status!=='excluido');
     if(action!=='list'){sheetSynced=result.sheetSynced===true;window.dispatchEvent(new Event('finance:sync-state'))}
     return result;
   }
