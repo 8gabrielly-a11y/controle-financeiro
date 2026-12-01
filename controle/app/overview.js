@@ -29,7 +29,8 @@ const FinanceOverview=(()=>{
     });
     const included=dueRows.filter(x=>x.included),bills=cash(included.filter(x=>x.kind==='conta').reduce((n,x)=>n+cents(x.amount),0)),cards=cash(included.filter(x=>x.kind==='cartao').reduce((n,x)=>n+cents(x.amount),0));
     const cashRecords=data.records.filter(r=>r.month===month&&(r.payment==='Conta'||r.payment==='Dinheiro')&&(!remaining||r.date&&r.date>=referenceDate));
-    const direct=cash(cashRecords.filter(x=>x.value!==null).reduce((n,r)=>n+cents(r.value),0));
+    const directRecords=cashRecords.filter(x=>x.value!==null);
+    const direct=cash(directRecords.reduce((n,r)=>n+cents(r.value),0));
     const contributions=(data.contributions||[]).filter(r=>r.data?.slice(0,7)===month&&(!remaining||r.data>=referenceDate));
     const goals=cash(contributions.reduce((n,r)=>n+(r.tipo==='retirada'?-1:1)*cents(r.valor),0));
     const outflow=cash(cents(bills)+cents(cards)+cents(direct)+cents(goals)),delta=cash(cents(income)-cents(outflow));
@@ -41,7 +42,7 @@ const FinanceOverview=(()=>{
     if(!receipts.length&&!remaining)issues.push('Renda deste mês ainda não cadastrada.');
     const benefit=(data.receipts||[]).filter(x=>eligible(x,month)&&(x.conta_id==='beneficio:flash'||/flash/i.test(x.nome)));
     const flash=cash(benefit.reduce((n,r)=>n+cents(r.valor_previsto),0));
-    return {month,remaining,referenceDate,income,bills,cards,direct,goals,outflow,delta,dueRows,receipts:futureReceipts,flash,issues,uncertain:unknown.length>0||!remaining&&!receipts.length};
+    return {month,remaining,referenceDate,income,bills,cards,direct,directRecords,goals,outflow,delta,dueRows,receipts:futureReceipts,flash,issues,uncertain:unknown.length>0||!remaining&&!receipts.length};
   }
   function calculate(data,selectedMonth){
     const referenceDate=data.cashDate||data.today,referenceMonth=referenceDate.slice(0,7),selected=period(data,selectedMonth);let running=data.cashKnown?cents(data.cash):null;const distance=monthNumber(selectedMonth)-monthNumber(referenceMonth),count=Math.max(6,Math.min(120,distance)),timeline=[];
