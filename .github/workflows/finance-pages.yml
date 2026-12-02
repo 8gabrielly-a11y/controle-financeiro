@@ -29,6 +29,7 @@ jobs:
           node controle/tests/sheets.test.cjs
           node controle/tests/cash-breakdown.test.cjs
           node controle/tests/savings.test.cjs
+          node controle/tests/purchase-impact.test.cjs
           node controle/tests/attachments.test.cjs
           node controle/tests/payment-income.test.cjs
           node controle/tests/categories.test.cjs
