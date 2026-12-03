@@ -10,3 +10,6 @@ nav,.app-actions{background:var(--cream);border-color:var(--line)}nav button,.ap
 dialog{background:var(--cream)!important;color:var(--ink)!important;border-color:var(--line)!important}dialog::backdrop{background:#250a0866}
 body>main>button,body>main form button{background:var(--wine);color:var(--cream)}.income-comparison tr{border-color:var(--line)}.income-comparison td::before{color:var(--muted)}
 @media(max-width:959px){body{background:var(--cream)}.module-bar{background:var(--paper)}.mobile-module select{background:#fffdf9}.app-actions{box-shadow:0 -4px 18px #45110e0c}}
+
+/* Entry button must override ordinary link text colors. */
+#login,#login:visited,#login:hover{background:#45110e;color:#fffaf4;font-weight:650;text-decoration:none}#login:focus-visible{outline:3px solid #a76828;outline-offset:3px}
