@@ -25,7 +25,7 @@ function doGet(){
   owner_();
   const template=HtmlService.createTemplateFromFile('Bridge');
   template.appUrl=appUrl_();
-  return template.evaluate().addMetaTag('viewport','width=device-width, initial-scale=1, viewport-fit=cover').setTitle('Controle financeiro · Bia');
+  return template.evaluate().addMetaTag('viewport','width=device-width, initial-scale=1, viewport-fit=cover').setTitle('Controle financeiro · Bia').setFaviconUrl('https://8gabrielly-a11y.github.io/controle-financeiro/controle/app/icons/cofrinho-48.png');
 }
 function financeApi(request){
   const owner=owner_();
