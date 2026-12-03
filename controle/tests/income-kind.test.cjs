@@ -1,0 +1,11 @@
+const assert=require('node:assert/strict');
+const Income=require('../app/income-model.js');
+const rows=[{id:'salary',nome:'Salário estimado',valor_previsto:2701.93},{id:'13th',nome:'13º salário',valor_previsto:1222.25},{id:'scholarship',nome:'Bolsa integral',valor_previsto:1354},{id:'subsidy',nome:'Subsídio',valor_previsto:344}];
+assert.equal(Income.kind(rows[1]),'other');
+assert.equal(Income.kind({conta_id:'receita-mes:salary'},rows),'salary');
+assert.equal(Income.kind({nome:'Trabalho',conta_id:'income-type:salary'}),'salary');
+const groups=Income.groups(rows,rows);
+assert.equal(groups.find(g=>g.key==='salary').total,2701.93);
+assert.equal(groups.find(g=>g.key==='other').total,1222.25);
+assert.equal(groups.reduce((n,g)=>n+Math.round(g.total*100),0),562218);
+console.log('PASS: salário separado de 13º, bolsas e subsídios; ajustes herdam a origem sem duplicar valores.');
