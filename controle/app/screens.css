@@ -2,3 +2,18 @@
 [hidden]{display:none!important}.screen-link{display:block;text-decoration:none;margin-top:12px;min-height:68px;padding-right:38px;position:relative}.screen-link::after{content:'›';position:absolute;right:16px;top:18px;font-size:26px;color:#176c75}.screen-link strong{font-size:16px}.screen-back{display:inline-flex;align-items:center;min-height:44px;margin:0 0 12px;color:#1e355b;text-decoration:none;font-weight:600;padding:4px 10px 4px 0}.screen-back:focus-visible,.screen-link:focus-visible{outline:3px solid #176c75;outline-offset:3px}#cardList .item{display:flex;flex-wrap:wrap;gap:10px}#cardList .item strong{flex-basis:100%;order:-1}#cardList .item button{margin-top:0!important}#cardList .item button:first-child{flex:1}#screen-history h3{display:none}#screenCardInfo{line-height:1.6}#screen-card-detail>h2{font-size:16px;color:#557086}#screen-card-detail .overview-details{margin-top:12px}#screen-expenses>h2:not(:first-child){margin-top:24px}#screen-expenses .row{margin-top:24px}
 
 #cardList .item>p{flex-basis:100%;order:-2;margin:0}#cardList .item>strong{order:-3}#cardList .item>details{flex-basis:100%;order:2;width:100%}#cardList details summary,.item>details>summary{min-height:44px;cursor:pointer;display:flex;align-items:center;font-weight:600}.item>details input{max-width:100%}#screen-income .item button{white-space:normal}#screen-income [hidden]{display:none!important}
+
+
+.monthly-income{margin:16px 0 20px}
+.monthly-income h3{margin:0 0 8px}
+.monthly-income-rows{display:grid;gap:8px}
+.monthly-income-row.item{display:grid;grid-template-columns:minmax(150px,1fr) minmax(110px,150px) auto;gap:8px 12px;align-items:end}
+.monthly-income-row strong,.monthly-income-row span{display:block}
+.monthly-income-row label{margin:0}
+.monthly-income-row input{width:100%;margin:4px 0 0}
+.monthly-income-row .button{margin:0}
+.monthly-income-clear{grid-column:2/-1;justify-self:end}
+@media(max-width:640px){
+  .monthly-income-row.item{grid-template-columns:minmax(0,1fr) auto;align-items:end}
+  .monthly-income-row>div,.monthly-income-clear{grid-column:1/-1}
+}

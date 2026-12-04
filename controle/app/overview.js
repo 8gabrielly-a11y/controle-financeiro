@@ -14,14 +14,33 @@ const FinanceOverview=(()=>{
   }
   function receiptLabel(rule){return rule==='ultimo_util'?'último dia útil do mês':rule==='5_util'?'5º dia útil':rule==='a_confirmar'||!rule?'data a confirmar':'dia '+rule}
   function receiptDate(month,rule){if(rule==='ultimo_util'||rule==='5_util'){const [y,m]=month.split('-').map(Number);let day=rule==='ultimo_util'?new Date(Date.UTC(y,m,0)).getUTCDate():1,count=0;for(;day>0&&day<=31;day+=rule==='ultimo_util'?-1:1){const date=new Date(Date.UTC(y,m-1,day));if(date.getUTCMonth()!==m-1)break;if(date.getUTCDay()!==0&&date.getUTCDay()!==6){count++;if(rule==='ultimo_util'||count===5)return dueAt(month,day)}}return ''}return dueAt(month,rule)}
-  function receiptsForMonth(data,month){const rows=(data.receipts||[]).filter(x=>eligible(x,month));const overridden=new Set(rows.filter(x=>String(x.conta_id).startsWith('receita-mes:')).map(x=>x.conta_id.slice(12)));return rows.filter(x=>!overridden.has(x.id)&&x.conta_id!=='beneficio:flash'&&!/flash/i.test(x.nome))}
+  const actualPrefix='receita-real:';
+  const isFlash=r=>r.conta_id==='beneficio:flash'||/flash/i.test(r.nome);
+  function incomeEntries(data,month){
+    const rows=(data.receipts||[]).filter(r=>eligible(r,month));
+    const adjustments=new Set();
+    const actuals=new Map();
+    for(const row of rows){
+      const account=String(row.conta_id);
+      if(account.startsWith('receita-mes:'))adjustments.add(account.slice('receita-mes:'.length));
+      if(account.startsWith(actualPrefix))actuals.set(account.slice(actualPrefix.length),row);
+    }
+    return rows.filter(r=>!String(r.conta_id).startsWith(actualPrefix)&&!adjustments.has(r.id))
+      .map(estimate=>({estimate,actual:actuals.get(estimate.id),flash:isFlash(estimate)}));
+  }
+  function effectiveReceipt({estimate,actual}){
+    return actual?{...estimate,valor_previsto:actual.valor_previsto}:estimate;
+  }
+  function receiptsForMonth(data,month){
+    return incomeEntries(data,month).filter(entry=>!entry.flash).map(effectiveReceipt);
+  }
   function period(data,month){
     const referenceDate=data.cashDate||data.today,referenceMonth=referenceDate.slice(0,7),remaining=month===referenceMonth,issues=[];
     const receipts=receiptsForMonth(data,month);
     const futureReceipts=receipts.filter(x=>{if(!remaining)return true;if(x.dia_recebimento==='a_confirmar')return true;const date=receiptDate(month,x.dia_recebimento);return date>referenceDate});
     // The reference balance already contains prior receipts; do not add a full salary twice.
     if(futureReceipts.some(x=>x.dia_recebimento==='a_confirmar'))issues.push('Há entradas previstas com data a confirmar. Elas entram no total do mês, mas podem chegar depois dos vencimentos.');
-    if(futureReceipts.some(x=>['ultimo_util','5_util'].includes(x.dia_recebimento)))issues.push('Datas em dias úteis são estimadas de segunda a sexta, sem feriados. Use Ajustar este mês para informar a data real.');
+    if(futureReceipts.some(x=>['ultimo_util','5_util'].includes(x.dia_recebimento)))issues.push('Datas em dias úteis são estimadas de segunda a sexta, sem feriados. Você pode conferir a regra de recebimento nas rendas padrão.');
     const income=cash(futureReceipts.reduce((n,r)=>n+cents(r.valor_previsto),0));
     const paid=(key)=>{const p=typeof FinancePayments!=='undefined'?FinancePayments.find(data.payments,key,month):[...data.payments].reverse().find(p=>p.conta_a_pagar_id===key&&String(p.data_vencimento).slice(0,7)===month&&p.status==='pago');return p?.status==='pago'?p:null};
     const allBills=data.bills.filter(b=>(!b.month||b.month<=month)&&(!b.end||month<=b.end)&&(String(b.repeat).startsWith('monthly')||b.month===month));
@@ -43,7 +62,7 @@ const FinanceOverview=(()=>{
     const unconfirmed=allBills.filter(b=>!paid(b.id)&&data.payments.some(p=>p.conta_a_pagar_id===b.id&&String(p.data_vencimento).slice(0,7)===month&&p.status==='a_confirmar'));
     if(unconfirmed.length)issues.push('Há pagamento(s) do mês a confirmar; foram considerados como compromisso.');
     if(!receipts.length&&!remaining)issues.push('Renda deste mês ainda não cadastrada.');
-    const benefit=(data.receipts||[]).filter(x=>eligible(x,month)&&(x.conta_id==='beneficio:flash'||/flash/i.test(x.nome)));
+    const benefit=incomeEntries(data,month).filter(entry=>entry.flash).map(effectiveReceipt);
     const flash=cash(benefit.reduce((n,r)=>n+cents(r.valor_previsto),0));
     return {month,remaining,referenceDate,income,bills,cards,direct,directRecords,goals,outflow,delta,dueRows,receipts:futureReceipts,flash,issues,uncertain:unknown.length>0||!remaining&&!receipts.length};
   }
@@ -53,6 +72,6 @@ const FinanceOverview=(()=>{
     const selectedEntry=timeline.find(x=>x.month===selectedMonth);const closing=selectedEntry?.closing??null;
     return {selected,closing,monthlyResult:selected.delta,opening:selected.remaining&&data.cashKnown?data.cash:null,referenceDate,referenceMonth,timeline:timeline.slice(0,7),cashKnown:data.cashKnown,carryIn:selected.remaining?(data.cashKnown?data.cash:null):selectedEntry&&closing!==null?cash(cents(closing)-cents(selected.delta)):null};
   }
-  return {calculate,period,invoiceRows,monthAt,receiptsForMonth,receiptLabel,receiptDate};
+  return {calculate,period,invoiceRows,monthAt,incomeEntries,actualPrefix,receiptsForMonth,receiptLabel,receiptDate};
 })();
 if(typeof window!=='undefined')window.FinanceOverview=FinanceOverview;

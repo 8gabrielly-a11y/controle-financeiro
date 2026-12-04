@@ -4,6 +4,19 @@ assert.equal(Payments.find(records,'rent','2026-11').id,'paid');assert.equal(Pay
 const context={console,FinancePayments:Payments};context.window=context;vm.createContext(context);for(const n of ['statement.js','billing.js','overview.js'])vm.runInContext(fs.readFileSync('controle/app/'+n,'utf8'),context);const calc=(data,m)=>vm.runInContext('FinanceOverview.period(data,month)',Object.assign(context,{data,month:m}));
 const data={cashKnown:true,cash:551.58,cashDate:'2026-11-19',today:'2026-12-01',cards:[],records:[],contributions:[],bills:[{id:'rent',name:'Aluguel',amount:1010,day:20,repeat:'monthly',month:'2026-11'}],payments:records,receipts:[{id:'salary',nome:'Salário',valor_previsto:2700,dia_recebimento:'5',recorrencia:'monthly',inicio:'2026-11',ativa:'true'},{id:'extra',nome:'Extra',valor_previsto:500,dia_recebimento:'a_confirmar',recorrencia:'once',inicio:'2026-12',fim:'2026-12',ativa:'true'},{id:'override',nome:'Salário',valor_previsto:2900,dia_recebimento:'5',recorrencia:'once',inicio:'2026-12',fim:'2026-12',conta_id:'receita-mes:salary',ativa:'true'}]};
 assert.equal(calc(data,'2026-12').income,3400);assert.equal(calc(data,'2027-01').income,2700);assert.equal(calc(data,'2026-11').dueRows[0].amount,1131);assert.equal(calc(data,'2026-11').dueRows[0].payment.id,'paid');assert(!calc(data,'2026-11').issues.some(x=>x.includes('pagamento(s)')));
+const actualMonth='2026-12';
+const actual=(id,source,amount)=>({id,nome:source,conta_id:'receita-real:'+source,valor_previsto:amount,recorrencia:'once',inicio:actualMonth,fim:actualMonth,ativa:'true'});
+const flash={id:'food',nome:'Vale alimentação',conta_id:'beneficio:flash',valor_previsto:500,recorrencia:'monthly',inicio:'2026-11'};
+const withActuals={...data,receipts:[...data.receipts,flash,actual('actual-salary','override',3010.50),actual('actual-extra','extra',0),actual('actual-food','food',475)]};
+assert.equal(calc(withActuals,actualMonth).income,3010.50);
+assert.equal(calc(withActuals,actualMonth).flash,475);
+assert.equal(calc(withActuals,'2027-01').income,2700);
+assert.equal(calc(withActuals,'2027-01').flash,500);
+const entries=context.FinanceOverview.incomeEntries(withActuals,actualMonth);
+assert.equal(entries.find(x=>x.estimate.id==='override').estimate.valor_previsto,2900);
+assert.equal(entries.find(x=>x.estimate.id==='extra').actual.valor_previsto,0);
+withActuals.receipts.at(-2).ativa='false';
+assert.equal(calc(withActuals,actualMonth).income,3510.50);
 // Exercise the real payment UI handler with an already-paid record: it must update its ID.
 class El{constructor(tag){this.tag=tag;this.children=[];this.style={};this.value=''}append(...c){this.children.push(...c)}setAttribute(k,v){this[k]=v}}
 let updated;const ui={FinancePayments:Payments,state:{payments:records.map(x=>({...x}))},ym:'2026-11',today:new Date('2026-12-01T12:00:00Z'),money:String,document:{createElement:t=>new El(t)},persist:async(collection,record,id)=>{updated={collection,record,id};return {record:{...record,id}}},render(){ui.renders=(ui.renders||0)+1}};vm.createContext(ui);const source=fs.readFileSync('controle/app/plan.js','utf8');vm.runInContext(source.slice(source.indexOf('let paymentFormId='),source.indexOf('window.financeRefreshPlan=')),ui);const host=new El('div');ui.paymentItem(host,'rent','Aluguel',1010,'2026-11-20');const box=host.children[0],details=box.children[3],input=details.children.find(e=>e.tag==='input'&&e.type==='number'),save=details.children.find(e=>e.tag==='button');assert.equal(input.value,'1131');assert(box.children[2].textContent.startsWith('Pago:'));input.value='1140';save.onclick().then(()=>{assert.equal(updated.id,'paid');assert.equal(updated.record.valor_pago,1140);assert.equal(ui.state.payments.length,2);assert.equal(ui.renders,1);console.log('PASS: editable paid amounts update in place; paid status wins; real extra income and per-month overrides avoid duplicates.');}).catch(e=>{console.error(e);process.exitCode=1});
