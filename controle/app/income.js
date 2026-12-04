@@ -3,26 +3,29 @@
  const panel=document.createElement('div');panel.id='screen-income';panel.className='card module-page';panel.innerHTML='<h2>Entradas do mês</h2><p class="hint">Gerencie as entradas extras e as previsões deste mês.</p><a class="income-settings-link" href="#settings/income">Configurar rendas padrão</a><button type="button" class="button" id="incomeNew">Adicionar entrada extra</button><div id="realIncomeList" class="list" style="margin-top:16px"></div><div id="incomeEditor" hidden><h3 id="incomeEditorTitle">Nova renda</h3><label for="realIncomeName">Descrição da renda</label><input id="realIncomeName" maxlength="80" placeholder="Ex.: trabalho extra, comissão"><label for="realIncomeKind">Tipo de entrada</label><select id="realIncomeKind"><option value="salary">Salário</option><option value="scholarship">Bolsa</option><option value="subsidy">Subsídio</option><option value="other">Outras entradas</option></select><label for="realIncomeAmount">Valor previsto ou confirmado (R$)</label><input id="realIncomeAmount" type="number" inputmode="decimal" min="0.01" step="0.01"><label for="realIncomeRepeat">Repetição da renda</label><select id="realIncomeRepeat"><option value="once">Extra / variável só deste mês</option><option value="monthly_variable">Mensal, com valor estimado</option><option value="monthly">Mensal, com valor fixo</option></select><label for="realIncomeMonth">Primeiro mês da renda</label><input id="realIncomeMonth" type="month"><div id="incomeDurationFields"><label for="realIncomeDuration">Até quando receber?</label><select id="realIncomeDuration"><option value="open">Sem data de término</option><option value="period">Por um período</option></select><div id="incomeEndFields" hidden><label for="realIncomeEnd">Último mês de recebimento (inclusive)</label><input id="realIncomeEnd" type="month"><p class="hint">A renda entra até este mês e deixa de aparecer nos meses seguintes.</p></div></div><label for="realIncomeDayRule">Quando recebe?</label><select id="realIncomeDayRule"><option value="fixed">Dia específico</option><option value="ultimo_util">Último dia útil do mês</option><option value="5_util">5º dia útil</option><option value="a_confirmar">Data a confirmar</option></select><label for="realIncomeDay">Dia do recebimento (para dia específico)</label><input id="realIncomeDay" type="number" min="1" max="31"><p class="hint" id="incomeEditNote"></p><div class="actions"><button type="button" class="button" id="incomeSave">Salvar renda</button><button type="button" class="button secondary" id="incomeCancel">Cancelar</button></div></div><p id="realIncomeStatus" role="status" class="hint">Aguarde carregar as rendas da planilha.</p>';
  $('plan').append(panel);const defaults=document.createElement('div');defaults.id='screen-income-defaults';defaults.className='card module-page';defaults.innerHTML='<h2>Rendas padrão</h2><p class="hint">Este é o cadastro fixo, independente do mês consultado. Altere valor, regra de recebimento ou período aqui. Os valores recebidos são registrados em Meu dinheiro.</p><button type="button" class="button" id="incomeDefaultNew">Adicionar renda padrão</button><div id="defaultIncomeList" class="list"></div>';$('plan').append(defaults);const inline=document.createElement('section');
  inline.className='monthly-income';
- inline.innerHTML='<h3>Entradas do mês</h3><div id="monthlyIncomeRows" class="monthly-income-rows">Carregando entradas…</div><p id="monthlyIncomeStatus" class="hint" role="status"></p><a class="income-settings-link" href="#money/income">Gerenciar entradas</a>';
+ inline.innerHTML='<h3>Entradas do mês</h3><div id="monthlyIncomeRows" class="monthly-income-rows">Carregando entradas…</div><p id="monthlyIncomeStatus" class="hint" role="status"></p><div class="monthly-income-total" id="monthlyIncomeTotal"></div><a class="income-settings-link" href="#money/income">Adicionar ou gerenciar entradas extras</a>';
  $('settings-money').insertBefore(inline,$('cash').previousElementSibling);
+ const facts=document.createElement('div');facts.className='money-facts';
+ for(const id of ['income','cash','flashReloadDisplay','flash']){const input=$(id),label=input.previousElementSibling,row=document.createElement('div');row.className='money-fact';row.hidden=id==='income';row.append(label,input);facts.append(row)}
+ inline.after(facts);facts.after($('setBalances'));
  const drafts=new Map();
 
  function renderMonthlyIncome(data,month){
    const host=$('monthlyIncomeRows');
    host.replaceChildren();
-   const entries=FinanceOverview.incomeEntries(data,month);
+   const entries=FinanceOverview.incomeEntries(data,month);$('monthlyIncomeTotal').textContent='Total em dinheiro: '+money(entries.filter(e=>!e.flash).reduce((n,e)=>n+Number((e.actual||e.estimate).valor_previsto||0),0));
    if(!entries.length)host.textContent='Nenhuma entrada prevista neste mês.';
 
    for(const {estimate,actual,flash} of entries){
      const name=estimate.nome==='Renda mensal estimada'?'Salário':estimate.nome;
      const key=month+'|'+estimate.id;
      const form=document.createElement('form');
-     form.className='item monthly-income-row';
+     form.className='monthly-income-row';
      const summary=document.createElement('div');
      const title=document.createElement('strong');
      title.textContent=name+(flash?' · benefício':'');
      const amount=document.createElement('span');
-     amount.textContent='Estimado: '+money(estimate.valor_previsto);
+     amount.textContent=(actual?'Recebido: ':'Estimado: ')+money((actual||estimate).valor_previsto);
      summary.append(title,amount);
 
      const label=document.createElement('label');
@@ -42,8 +45,12 @@
      const save=document.createElement('button');
      save.type='submit';
      save.className='button secondary';
-     save.textContent='Registrar valor real';
-     form.append(summary,label,save);
+     save.textContent='Salvar valor recebido';
+     const toggle=document.createElement('button');toggle.type='button';toggle.className='income-actual-toggle';toggle.textContent=actual?'Corrigir valor recebido':'Informar valor recebido';toggle.setAttribute('aria-expanded','false');
+     const editor=document.createElement('div');editor.className='monthly-income-editor';editor.hidden=true;editor.append(label,save);
+     const cancel=document.createElement('button');cancel.type='button';cancel.className='button secondary';cancel.textContent='Cancelar';cancel.onclick=()=>{editor.hidden=true;toggle.setAttribute('aria-expanded','false')};editor.append(cancel);
+     toggle.onclick=()=>{editor.hidden=!editor.hidden;toggle.setAttribute('aria-expanded',String(!editor.hidden));if(!editor.hidden)input.focus()};
+     form.append(summary,toggle,editor);
      form.onsubmit=async event=>{
        event.preventDefault();
        if(busy||!form.reportValidity())return;
@@ -88,7 +95,7 @@
            clear.disabled=false;
          }
        };
-       form.append(clear);
+       editor.append(clear);
      }
      host.append(form);
    }
