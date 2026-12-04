@@ -17,3 +17,9 @@
   .monthly-income-row.item{grid-template-columns:minmax(0,1fr) auto;align-items:end}
   .monthly-income-row>div,.monthly-income-clear{grid-column:1/-1}
 }
+
+.monthly-payment.item{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+.monthly-payment>details{margin:4px 0 0}
+.monthly-payment>details>summary{width:fit-content;max-width:100%;color:var(--wine,#45110e)}
+.monthly-payment input{max-width:260px}
+.monthly-payment .error:empty{display:none}
