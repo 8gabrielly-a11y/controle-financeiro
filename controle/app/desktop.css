@@ -12,3 +12,58 @@
 /* Inline monthly receipts: description, value and a small action, without permanent input fields. */
 .monthly-income{margin:16px 0}.monthly-income h3{font-size:16px;margin:0 0 8px}.monthly-income-rows{display:block}.monthly-income-row{display:grid!important;grid-template-columns:minmax(0,1fr) auto;gap:8px 18px;align-items:center;padding:10px 0!important;margin:0!important;border:0!important;border-bottom:1px solid var(--line)!important;border-radius:0!important;background:transparent!important}.monthly-income-row>div:first-child{display:flex;align-items:baseline;justify-content:space-between;gap:12px}.monthly-income-row strong{font-size:14px;font-weight:600}.monthly-income-row span{font-size:14px;white-space:nowrap;color:var(--muted)}.income-actual-toggle{border:0;background:transparent!important;color:var(--wine)!important;padding:6px 8px;min-height:32px;font-size:14px;text-decoration:underline;cursor:pointer}.monthly-income-editor{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:end;gap:8px;padding:8px 0}.monthly-income-editor[hidden]{display:none!important}.monthly-income-editor label{margin:0;font-size:14px;max-width:210px}.monthly-income-editor input{min-height:40px;padding:8px 10px}.monthly-income-total{font-size:14px;font-weight:650;margin:12px 0}.monthly-income .income-settings-link{font-size:14px;margin:0}.money-facts{border-top:1px solid var(--line);margin:18px 0 12px;padding-top:8px}.money-fact{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:680px;padding:5px 0}.money-fact[hidden]{display:none!important}.money-fact label{font-size:14px;font-weight:400;margin:0}.money-fact input{border:0;background:transparent;min-height:28px;height:28px;padding:0;max-width:150px;text-align:right;font-size:14px;font-weight:600;color:var(--ink);appearance:textfield}.money-fact input::-webkit-inner-spin-button{appearance:none}#settings-money>h2{margin-bottom:8px}#balanceSummary{max-width:900px;font-size:13px}
 @media(max-width:600px){.monthly-income-row{grid-template-columns:1fr;gap:3px}.monthly-income-row>div:first-child{gap:8px}.income-actual-toggle{justify-self:start;padding-left:0}.monthly-income-row strong{overflow-wrap:anywhere}.money-fact input{max-width:100px}.monthly-income-editor .button{min-height:40px}}
+
+/* Shared compact lists follow the same rhythm as Meu dinheiro. */
+#plan .list{gap:0}
+#plan .list>.item,#plan .screen-link{background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:12px 0;margin:0;min-height:0;box-shadow:none}
+#plan .list>.item strong{font-size:14px;font-weight:600}
+#plan .list>.item span,#plan .list>.item em{font-size:14px}
+#plan .list>.item .button{min-height:32px;padding:6px 10px;font-size:14px;margin-top:0!important}
+#plan .screen-link{padding:12px 24px 12px 0}
+#plan .screen-link strong{font-size:14px}
+#plan .screen-link span{font-size:14px}
+#plan .screen-link::after{font-size:20px;top:10px;right:0}
+#plan .list>.item>details{margin:0}
+#plan .list>.item>details>summary{min-height:32px;font-size:14px;font-weight:400;color:var(--wine);text-decoration:underline}
+#plan .list>.item>details input{max-width:320px}
+#plan #screen-expenses .list,#plan #cardList,#plan #defaultIncomeList{grid-template-columns:1fr}
+#plan #cardList>.item{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px 14px;align-items:center}
+#plan #cardList>.item>strong{grid-column:1;grid-row:1;order:0}
+#plan #cardList>.item>p{grid-column:1;grid-row:2;order:0}
+#plan #cardList>.item>button{order:0}
+#plan #cardList>.item>button:first-child{grid-column:2;grid-row:1/3}
+#plan #cardList>.item>button:last-child{grid-column:3;grid-row:1/3}
+#plan #cardList>.item>details{grid-column:1/-1;order:0}
+#plan #billList>.item,#plan #goalList>.item{display:flex;align-items:center;justify-content:space-between;gap:16px}
+#plan .income-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,1fr) auto;gap:6px 16px;align-items:center}
+#plan .income-actions{padding:0;margin:0}
+#plan .card>h2{font-size:18px}
+#plan .card>h3{font-size:16px}
+#plan #screen-expenses>a,#plan #screen-expenses>p:first-of-type{margin:0 0 12px}
+#plan #screen-expenses a.button{display:inline-block!important;width:auto;min-height:34px;padding:8px 12px;font-size:14px}
+#plan #screen-expenses #alert{padding:10px 12px;font-size:14px}
+#plan #screen-expenses .item{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(100px,.45fr);gap:8px 20px;align-items:center}
+#plan #screen-expenses .item em,#plan #screen-expenses .item span{margin:0}
+#plan #screen-expenses .item:hover{background:var(--cream)}
+#plan #screen-expenses .row{margin-top:18px}
+#plan #screen-expenses .item strong{overflow-wrap:anywhere}
+#plan .list>.monthly-payment{display:grid;grid-template-columns:minmax(0,1.5fr) 140px minmax(150px,1fr) 170px;gap:8px 16px;align-items:center}
+#plan .monthly-payment>strong,#plan .monthly-payment>span,#plan .monthly-payment>em{margin:0;min-width:0;font-size:14px}
+#plan .monthly-payment>details{min-width:0}
+#plan .monthly-payment>details[open]{grid-column:1/-1;border-top:1px solid var(--line);padding-top:8px}
+#plan .monthly-payment>details[open]>summary{margin-bottom:8px}
+#plan .list>.item>details>summary::marker{font-size:12px}
+@media(max-width:959px){
+ #plan .list>.monthly-payment{grid-template-columns:minmax(0,1fr) auto;gap:5px 10px}
+ #plan .monthly-payment>strong{grid-column:1/-1}
+ #plan .monthly-payment>details{grid-column:1/-1}
+ #plan #screen-expenses .item{grid-template-columns:1fr;gap:4px}
+ #plan .income-row{grid-template-columns:1fr;gap:4px}
+ #plan .income-actions{margin-top:4px}
+}
+@media(max-width:600px){
+ #plan #cardList>.item{grid-template-columns:1fr auto}
+ #plan #cardList>.item>strong,#plan #cardList>.item>p{grid-column:1/-1;grid-row:auto}
+ #plan #cardList>.item>button:first-child,#plan #cardList>.item>button:last-child{grid-column:auto;grid-row:auto}
+ #plan #billList>.item,#plan #goalList>.item{align-items:flex-start}
+}
