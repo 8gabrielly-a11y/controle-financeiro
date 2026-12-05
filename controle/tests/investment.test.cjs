@@ -1,0 +1,14 @@
+const assert=require('node:assert/strict'),I=require('../app/investment.js');
+const base={initial:1000,monthly:500,start:'2027-01',end:'2027-12',mode:'fixed',rate:12,percent:100,timing:'end',discount:0,overrides:{}};
+const zero=I.simulate({...base,rate:0});assert.equal(zero.last.gross,7000);assert.equal(zero.last.profit,0);
+const one=I.simulate({...base,monthly:0});assert(Math.abs(one.last.gross-1120)<.1);
+const cdi=I.simulate({...base,mode:'cdi'});const fixed=I.simulate(base);assert(Math.abs(cdi.last.gross-fixed.last.gross)<.1);
+assert(I.simulate({...base,timing:'start'}).last.gross>fixed.last.gross);
+assert(I.simulate({...base,mode:'cdi',percent:110}).last.gross>cdi.last.gross);
+const custom=I.simulate({...base,rate:0,overrides:{'2027-02':0,'2027-03':700}});assert.equal(custom.last.principal,6700);
+const discounted=I.simulate({...base,discount:20});assert.equal(discounted.last.gross,fixed.last.gross);assert.equal(discounted.last.discount,Math.round(discounted.last.profit*20)/100);assert.equal(discounted.last.net,Math.round((fixed.last.gross-discounted.last.discount)*100)/100);
+assert.deepEqual(I.parseOverrides('2027-03;1.200,00\n2027-04;0'),{'2027-03':1200,'2027-04':0});
+assert.throws(()=>I.parseOverrides('2027-03;1\n2027-03;2'));
+assert.throws(()=>I.simulate({...base,rate:NaN}));assert.throws(()=>I.simulate({...base,end:'2026-01'}));assert.throws(()=>I.simulate({...base,monthly:-1}));assert.throws(()=>I.simulate({...base,overrides:{'2026-01':500}}));
+const before=JSON.stringify(base);I.simulate(base);assert.equal(JSON.stringify(base),before);
+console.log('PASS: compound rates, CDI percentage, contribution timing and overrides, no-interest baseline, discount only on profits, validation and no input mutations.');
