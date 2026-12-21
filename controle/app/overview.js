@@ -66,12 +66,38 @@ const FinanceOverview=(()=>{
     const flash=cash(benefit.reduce((n,r)=>n+cents(r.valor_previsto),0));
     return {month,remaining,referenceDate,income,bills,cards,direct,directRecords,contributions,goals,outflow,delta,dueRows,receipts:futureReceipts,flash,issues,uncertain:unknown.length>0||!remaining&&!receipts.length};
   }
+  // Reconcile the last reported cash balance with dated, confirmed movements only.
+  function currentCash(data){
+    const referenceDate=data.cashDate||data.today,today=data.today,receipts=[],payments=[],direct=[],contributions=[];
+    const after=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&d>referenceDate&&d<=today;
+    const valid=n=>n!==null&&n!==undefined&&n!==''&&Number.isFinite(Number(n));
+    if(!data.cashKnown||!today||referenceDate>today)return {value:null,referenceDate,today,receipts,payments,direct,contributions};
+    const months=new Set((data.receipts||[]).filter(r=>String(r.conta_id).startsWith(actualPrefix)).map(r=>String(r.inicio).slice(0,7)));
+    for(const month of months){if(!/^\d{4}-\d{2}$/.test(month))continue;for(const e of incomeEntries(data,month)){
+      if(e.flash||!e.actual||!valid(e.actual.valor_previsto))continue;
+      const date=receiptDate(month,e.actual.dia_recebimento);if(after(date))receipts.push({name:e.estimate.nome,date,amount:Number(e.actual.valor_previsto)});
+    }}
+    const canonical=new Map(),historical=[];
+    for(const p of data.payments||[]){if(p.status==='pago')canonical.set(p.conta_a_pagar_id+'|'+String(p.data_vencimento).slice(0,7),p);else if(p.status==='registrado')historical.push(p)}
+    const seen=new Set();
+    for(const p of [...canonical.values(),...historical]){
+      if(!after(p.pago_em)||!valid(p.valor_pago))continue;
+      const key=[p.conta_a_pagar_id,String(p.data_vencimento).slice(0,7),p.pago_em,cents(p.valor_pago)].join('|');if(seen.has(key))continue;seen.add(key);
+      const card=(data.cards||[]).find(c=>p.conta_a_pagar_id===('cartao:'+c.id+':'+String(p.data_vencimento).slice(0,7)));
+      const bill=(data.bills||[]).find(b=>b.id===p.conta_a_pagar_id);
+      payments.push({name:card?'Fatura '+card.name:bill?.name||(String(p.conta_a_pagar_id).startsWith('cartao:')?'Fatura de cartão':'Conta paga'),date:p.pago_em,amount:Number(p.valor_pago)});
+    }
+    for(const r of data.records||[]){if(['Conta','Dinheiro'].includes(r.payment)&&after(r.date)&&valid(r.value))direct.push(r)}
+    for(const r of data.contributions||[]){if(after(r.data)&&valid(r.valor))contributions.push(r)}
+    const value=cash(cents(data.cash)+receipts.reduce((n,r)=>n+cents(r.amount),0)-payments.reduce((n,r)=>n+cents(r.amount),0)-direct.reduce((n,r)=>n+cents(r.value),0)-contributions.reduce((n,r)=>n+(r.tipo==='retirada'?-1:1)*cents(r.valor),0));
+    return {value,referenceDate,today,receipts,payments,direct,contributions};
+  }
   function calculate(data,selectedMonth){
     const referenceDate=data.cashDate||data.today,referenceMonth=referenceDate.slice(0,7),selected=period(data,selectedMonth);let running=data.cashKnown?cents(data.cash):null;const distance=monthNumber(selectedMonth)-monthNumber(referenceMonth),count=Math.max(6,Math.min(120,distance)),timeline=[];
     for(let i=0;i<=count;i++){const p=period(data,monthAt(referenceMonth,i));if(running!==null)running+=cents(p.delta);const entry={...p,closing:running===null?null:cash(running)};timeline.push(entry)}
     const selectedEntry=timeline.find(x=>x.month===selectedMonth);const closing=selectedEntry?.closing??null;
     return {selected,closing,monthlyResult:selected.delta,opening:selected.remaining&&data.cashKnown?data.cash:null,referenceDate,referenceMonth,timeline:timeline.slice(0,7),cashKnown:data.cashKnown,carryIn:selected.remaining?(data.cashKnown?data.cash:null):selectedEntry&&closing!==null?cash(cents(closing)-cents(selected.delta)):null};
   }
-  return {calculate,period,invoiceRows,monthAt,incomeEntries,actualPrefix,receiptsForMonth,receiptLabel,receiptDate};
+  return {calculate,period,currentCash,invoiceRows,monthAt,incomeEntries,actualPrefix,receiptsForMonth,receiptLabel,receiptDate};
 })();
 if(typeof window!=='undefined')window.FinanceOverview=FinanceOverview;

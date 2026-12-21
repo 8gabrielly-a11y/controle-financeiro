@@ -28,3 +28,31 @@ data.receipts.push({id:'adjusted',nome:'Salário de janeiro',valor_previsto:2700
 assert.throws(()=>vm.runInContext('FinanceBudget.validate({cards:30,life:60,saving:20,threshold:1500})',c));
 data.receipts=[];assert.equal(vm.runInContext("FinanceBudget.month(d,'2027-01').cardsPct",c),null);
 console.log('PASS: full-month allocation, no card/living double count, recurring vs extra income, benefits excluded, finite scholarships, monthly overrides, zero income and no mutations.');
+
+// Current cash uses only confirmed movements strictly after the reported balance, through today.
+const actualData={
+ cash:1000,cashKnown:true,cashDate:'2026-12-19',today:'2026-12-21',cards:[{id:'nu',name:'Nubank'}],bills:[{id:'rent',name:'Aluguel'}],
+ receipts:[
+  {id:'a',nome:'Venda',valor_previsto:120,recorrencia:'once',inicio:'2026-12',dia_recebimento:'20'},
+  {id:'a-real',conta_id:'receita-real:a',valor_previsto:100,recorrencia:'once',inicio:'2026-12',dia_recebimento:'20'},
+  {id:'b',nome:'Subsídio',valor_previsto:344,recorrencia:'once',inicio:'2026-12',dia_recebimento:'21'},
+  {id:'c',nome:'Flash',valor_previsto:500,recorrencia:'once',inicio:'2026-12',conta_id:'beneficio:flash'},
+  {id:'c-real',conta_id:'receita-real:c',valor_previsto:500,recorrencia:'once',inicio:'2026-12',dia_recebimento:'20'},
+  {id:'d',nome:'Outra entrada',valor_previsto:100,recorrencia:'once',inicio:'2026-12',dia_recebimento:'30'},
+  {id:'d-real',conta_id:'receita-real:d',valor_previsto:100,recorrencia:'once',inicio:'2026-12',dia_recebimento:'30'},
+ ],
+ payments:[
+  {conta_a_pagar_id:'cartao:nu:2026-12',data_vencimento:'2026-12-09',pago_em:'2026-12-20',valor_pago:250,status:'pago'},
+  {conta_a_pagar_id:'cartao:nu:2026-12',data_vencimento:'2026-12-09',pago_em:'2026-12-20',valor_pago:200,status:'pago'},
+  {conta_a_pagar_id:'cartao:nu:2026-12',data_vencimento:'2026-12-09',pago_em:'2026-12-20',valor_pago:200,status:'registrado'},
+  {conta_a_pagar_id:'rent',data_vencimento:'2026-12-20',pago_em:'2026-12-19',valor_pago:1000,status:'pago'},
+  {conta_a_pagar_id:'loan',data_vencimento:'2026-12-21',valor_pago:300,status:'a_confirmar'},
+ ],
+ records:[{payment:'Conta',date:'2026-12-20',value:50},{payment:'Dinheiro',date:'2026-12-19',value:20},{payment:'Cartão de crédito',date:'2026-12-21',value:300},{payment:'Flash',date:'2026-12-20',value:40},{payment:'Conta',date:'2026-12-22',value:80}],
+ contributions:[{tipo:'aporte',data:'2026-12-21',valor:100},{tipo:'retirada',data:'2026-12-21',valor:20}]
+};
+c.actualData=actualData;
+const current=vm.runInContext('FinanceOverview.currentCash(actualData)',c);
+assert.equal(current.value,770);assert.equal(current.receipts.length,1);assert.equal(current.payments.length,1);assert.equal(current.direct.length,1);assert.equal(current.contributions.length,2);
+assert.equal(vm.runInContext('FinanceOverview.currentCash({...actualData,cashKnown:false}).value',c),null);
+console.log('PASS: calculated current cash separates confirmed movements from pending estimates and avoids repeating reference-day movements.');

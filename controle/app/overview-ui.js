@@ -10,13 +10,15 @@ window.FinanceOverviewView=(()=>{
     const total=document.createElement('p');total.className='hint';total.textContent='Total considerado nos gastos à vista: '+money(period.direct);box.append(total);host.append(box);
   }
   function render(model){const s=model.selected,value=model.closing??model.monthlyResult,bad=value<0,uncertain=s.uncertain||model.closing===null;const hero=$('overviewResult');hero.className='overview-result '+(bad?'negative':uncertain?'uncertain':'positive');
-    text('overviewStatus',bad?'Vai faltar dinheiro':uncertain?'Estimativa a completar':'Previsto para fechar positivo');text('available',money(value));
-    text('overviewAmountLabel',model.closing===null?'Resultado previsto do mês':s.remaining?'Saldo previsto após o que falta pagar':'Saldo acumulado projetado');
+    const actual=FinanceOverview.currentCash(window.financeProjectionData);text('overviewActualDate',actual.today?'Hoje · '+actual.today.split('-').reverse().join('/'):'Hoje');text('overviewActualAmount',actual.value===null?'Não informado':money(actual.value));text('overviewActualNote',actual.value===null?'Informe seu saldo em Meu dinheiro.':'Calculado a partir do saldo de '+actual.referenceDate.split('-').reverse().join('/')+' e das movimentações confirmadas.');
+    text('overviewStatus','Previsão de fechamento');text('available',money(value));
+    text('overviewAmountLabel',model.closing===null?'Resultado previsto · saldo inicial desconhecido':bad?'Previsão negativa':uncertain?'Estimativa a completar':'Saldo previsto após entradas e saídas');
     text('availableNote',bad?'Faltam '+money(Math.abs(value))+' para os compromissos registrados.':'Estimativa sujeita a novos gastos e entradas.');
     text('overviewPeriod',monthName(s.month));text('overviewIncomeLabel',s.remaining?(s.receipts.some(r=>r.received)?'Entradas após o saldo informado':'Entradas ainda previstas'):'Total de entradas');text('overviewIncome',money(s.income));text('overviewOutLabel',s.remaining?'Ainda sai do dinheiro informado':'Compromissos do mês');text('overviewOut',money(s.outflow));
     text('overviewMonthly',money(s.delta));$('overviewMonthly').closest('.overview-metric').classList.toggle('is-negative',s.delta<0);text('overviewMonthlyLabel',s.remaining?'Entradas menos saídas restantes':'Resultado só deste mês');text('overviewOpening',model.carryIn===null?'Não informado':money(model.carryIn));text('overviewOpeningLabel',s.remaining?'Dinheiro de partida':'Saldo trazido do mês anterior');
     const drill=window.FinanceDashboardDetails,data=window.financeProjectionData;
     for(const [id,key] of [['overviewResult','closing'],['overviewOpening','opening'],['overviewIncome','income'],['overviewOut','outflow'],['overviewMonthly','net']]){const node=id==='overviewResult'?$(id):$(id).closest('.overview-metric');drill.bind(node,()=>drill.overview(key,model,data))}
+    drill.bind($('overviewActual'),()=>drill.overview('actual',model,data));
     drill.bind($('overviewFlash'),()=>drill.overview('flash',model,data));
     text('overviewFlash','Flash: '+money(s.flash)+' de recarga mensal prevista, separado do dinheiro livre.');
     text('overviewBasis',s.remaining?'Parte dos '+money(model.opening??0)+' informados em '+model.referenceDate.split('-').reverse().join('/')+'. Salário já recebido e contas já pagas não são contados novamente.':'Saldo anterior '+(model.carryIn===null?'não informado':money(model.carryIn))+' + renda '+money(s.income)+' − compromissos '+money(s.outflow)+'.');
