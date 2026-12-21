@@ -64,7 +64,7 @@ const FinanceOverview=(()=>{
     if(!receipts.length&&!remaining)issues.push('Renda deste mês ainda não cadastrada.');
     const benefit=incomeEntries(data,month).filter(entry=>entry.flash).map(effectiveReceipt);
     const flash=cash(benefit.reduce((n,r)=>n+cents(r.valor_previsto),0));
-    return {month,remaining,referenceDate,income,bills,cards,direct,directRecords,goals,outflow,delta,dueRows,receipts:futureReceipts,flash,issues,uncertain:unknown.length>0||!remaining&&!receipts.length};
+    return {month,remaining,referenceDate,income,bills,cards,direct,directRecords,contributions,goals,outflow,delta,dueRows,receipts:futureReceipts,flash,issues,uncertain:unknown.length>0||!remaining&&!receipts.length};
   }
   function calculate(data,selectedMonth){
     const referenceDate=data.cashDate||data.today,referenceMonth=referenceDate.slice(0,7),selected=period(data,selectedMonth);let running=data.cashKnown?cents(data.cash):null;const distance=monthNumber(selectedMonth)-monthNumber(referenceMonth),count=Math.max(6,Math.min(120,distance)),timeline=[];
