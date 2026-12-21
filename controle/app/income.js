@@ -61,7 +61,7 @@
        status.textContent='Salvando '+name+'…';
        try{
          const record={
-           nome:estimate.nome,valor_previsto:value,dia_recebimento:estimate.dia_recebimento||'a_confirmar',
+           nome:estimate.nome,valor_previsto:value,dia_recebimento:actual?.dia_recebimento||estimate.dia_recebimento||'a_confirmar',
            recorrencia:'once',inicio:month,fim:month,conta_id:FinanceOverview.actualPrefix+estimate.id,ativa:'true'
          };
          await window.financeSaveReceipt(record,actual?.id);

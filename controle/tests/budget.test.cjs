@@ -11,6 +11,18 @@ const savings=vm.runInContext("FinanceBudget.month(d,'2027-01')",c);
 assert.equal(savings.saving,100);assert.equal(savings.details.period.contributions.length,2);
 assert.equal(vm.runInContext("FinanceOverview.period(d,'2027-01').contributions.length",c),1);
 data.contributions=[];
+// Actual income date overrides the estimate for the selected month only.
+data.receipts.push({id:'real-extra',nome:'13º',valor_previsto:910,recorrencia:'once',inicio:'2027-01',fim:'2027-01',conta_id:'receita-real:extra',dia_recebimento:'19'});
+let period=vm.runInContext("FinanceOverview.period(d,'2027-01')",c);
+assert.equal(period.receipts.some(r=>r.id==='extra'),false); // already inside the reference balance
+data.receipts.at(-1).dia_recebimento='21';
+period=vm.runInContext("FinanceOverview.period(d,'2027-01')",c);
+assert.equal(period.receipts.find(r=>r.id==='extra').valor_previsto,910);
+assert.equal(period.receipts.find(r=>r.id==='extra').received,true);
+assert.equal(period.receipts.find(r=>r.id==='extra').dia_recebimento,'21');
+assert.equal(vm.runInContext("FinanceBudget.month(d,'2027-01').extras",c),910);
+assert.equal(vm.runInContext("FinanceOverview.period(d,'2027-02').receipts.some(r=>r.id==='extra')",c),false);
+data.receipts.pop();
 const snapshot=JSON.stringify(data);vm.runInContext("FinanceBudget.forecast(d,'2027-01')",c);assert.equal(JSON.stringify(data),snapshot);assert.equal(vm.runInContext("FinanceBudget.month(d,'2027-03').income",c),2500);
 data.receipts.push({id:'adjusted',nome:'Salário de janeiro',valor_previsto:2700,recorrencia:'once',inicio:'2027-01',fim:'2027-01',conta_id:'receita-mes:salary'});assert.equal(vm.runInContext("FinanceBudget.month(d,'2027-01').income",c),3700);
 assert.throws(()=>vm.runInContext('FinanceBudget.validate({cards:30,life:60,saving:20,threshold:1500})',c));

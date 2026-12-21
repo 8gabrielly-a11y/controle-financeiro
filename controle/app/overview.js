@@ -29,7 +29,7 @@ const FinanceOverview=(()=>{
       .map(estimate=>({estimate,actual:actuals.get(estimate.id),flash:isFlash(estimate)}));
   }
   function effectiveReceipt({estimate,actual}){
-    return actual?{...estimate,valor_previsto:actual.valor_previsto}:estimate;
+    return actual?{...estimate,valor_previsto:actual.valor_previsto,dia_recebimento:actual.dia_recebimento||estimate.dia_recebimento,received:true}:estimate;
   }
   function receiptsForMonth(data,month){
     return incomeEntries(data,month).filter(entry=>!entry.flash).map(effectiveReceipt);
