@@ -30,18 +30,28 @@ window.FinanceDashboardDetails=(()=>{
  function incomeEntry(e,ym){return receipt({...e.estimate,valor_previsto:(e.actual||e.estimate).valor_previsto,dia_recebimento:e.actual?.dia_recebimento||e.estimate.dia_recebimento,received:!!e.actual},ym)}
  function incomeGroups(p){if(!p.receipts.length)return [group('Entradas consideradas',[])];return [group(p.remaining?'Ainda previstas':'Entradas previstas',p.receipts.filter(r=>!r.received).map(r=>receipt(r,p.month))),group(p.remaining?'Recebidas consideradas após o saldo informado':'Entradas recebidas',p.receipts.filter(r=>r.received).map(r=>receipt(r,p.month)))].filter(g=>g.rows.length)}
 
- function due(r){const action=r.kind==='cartao'?()=>{const id=r.id.slice(7,-8);window.financeOpenCard?.(id,r.id.slice(-7))}:null;return item(r.name,r.amount,(r.payment?'Pago · ':r.estimated?'Previsto · ':'')+'Vencimento '+date(r.date),action)}
+ function due(r){const action=r.kind==='cartao'?()=>{const id=r.id.slice(7,-8);window.financeOpenCard?.(id,r.id.slice(-7))}:null;return item(r.name,r.amount,(r.payment?'Pago'+(r.payment.pago_em?' em '+date(r.payment.pago_em):'')+' · ':r.estimated?'Previsto · ':'')+'Vencimento '+date(r.date)+(r.included===false?' · Já refletido no saldo informado':''),action)}
  function direct(r){return item(r.description||'Gasto sem descrição',r.value,[date(r.date),r.category,r.payment].filter(Boolean).join(' · '),r.id?()=>window.financeOpenRecord?.(r.id):null)}
  function contribution(r,data){return item((r.tipo==='retirada'?'Retirada':'Aporte')+' · '+(data?.goals?.find(g=>g.id===r.cofrinho_id)?.name||'Cofrinho'),(r.tipo==='retirada'?-1:1)*Number(r.valor||0),date(r.data))}
- function expenseGroups(p,data,types=['cartao','conta','direct','goals']){const included=p.dueRows.filter(r=>r.included);const result=[];if(types.includes('cartao'))result.push(group('Faturas de cartões',included.filter(r=>r.kind==='cartao').map(due)));if(types.includes('conta'))result.push(group('Contas e empréstimos',included.filter(r=>r.kind==='conta').map(due)));if(types.includes('direct'))result.push(group('Gastos à vista',p.directRecords.map(direct)));if(types.includes('goals'))result.push(group('Cofrinhos (aportes menos retiradas)',(p.contributions||[]).map(r=>contribution(r,data))));return result}
+ function expenseGroups(p,data,types=['cartao','conta','direct','goals']){
+   const included=p.dueRows.filter(r=>r.included),excluded=p.dueRows.filter(r=>!r.included&&r.payment),result=[];
+   const appendDue=(kind,title,paidTitle)=>{const rows=included.filter(r=>r.kind===kind),paid=excluded.filter(r=>r.kind===kind);
+     if(rows.length||!paid.length)result.push(group(title,rows.map(due)));
+     if(paid.length){const sum=paid.reduce((n,r)=>n+Math.round(Number(r.amount)*100),0)/100;result.push(group(paidTitle+' · '+money(sum)+' (já no saldo)',paid.map(due)))}
+   };
+   if(types.includes('cartao'))appendDue('cartao','Faturas consideradas no cálculo','Faturas já pagas');
+   if(types.includes('conta'))appendDue('conta','Contas e empréstimos','Contas e empréstimos já pagos');
+   if(types.includes('direct'))result.push(group('Gastos à vista',p.directRecords.map(direct)));
+   if(types.includes('goals'))result.push(group('Cofrinhos (aportes menos retiradas)',(p.contributions||[]).map(r=>contribution(r,data))));return result
+ }
  function overview(key,model,data,reserve=null){const p=model.selected,ym=p.month,period=p.remaining?'Restante do mês a partir de '+date(p.referenceDate)+'.':'Mês completo.';const refresh=()=>overview(key,FinanceOverview.calculate(window.financeProjectionData,ym),window.financeProjectionData,reserve);const equation=[item('Saldo de partida',model.carryIn),item('Entradas',p.income),item('Saídas',-p.outflow),item('Resultado do período',p.delta)];
  switch(key){
  case 'closing':return open('Saldo projetado',ym,model.closing??model.monthlyResult,period+' Saldo de partida + entradas − saídas. Se o saldo inicial não foi informado, o valor é somente o resultado do período.',[group('Composição',equation)]);
  case 'opening':return open(p.remaining?'Dinheiro de partida':'Saldo trazido do mês anterior',ym,model.carryIn,p.remaining?'Valor informado em '+date(p.referenceDate)+'. Recebimentos e gastos anteriores já estão refletidos nele.':'Saldo acumulado projetado até o fim do mês anterior.',[group('Origem',p.remaining?[item('Saldo informado em '+date(p.referenceDate),model.carryIn)]:[item('Fechamento de '+month(FinanceOverview.monthAt(ym,-1)),model.carryIn)])]);
  case 'income':return open(p.remaining?(p.receipts.some(r=>r.received)?'Entradas após o saldo informado':'Entradas ainda previstas'):'Entradas do mês',ym,p.income,period+' O Flash fica separado. Confirme os recebimentos abaixo.',incomeGroups(p),refresh);
- case 'outflow':return open('Saídas consideradas',ym,p.outflow,period+' Pagamentos já refletidos no saldo de partida ficam fora.',expenseGroups(p,data));
- case 'net':return open('Resultado do período',ym,p.delta,period+' Entradas menos saídas.',[group('Cálculo',[item('Entradas',p.income),item('Saídas',-p.outflow)]),...incomeGroups(p),...expenseGroups(p,data)],refresh);
- case 'cards':return open('Faturas de cartões',ym,p.cards,period+' Toque em uma fatura para ver compras e parcelas.',expenseGroups(p,data,['cartao']));
+ case 'outflow':return open('Saídas consideradas',ym,p.outflow,period+' Pagamentos já refletidos no saldo de partida aparecem para consulta, sem entrar novamente no total.',expenseGroups(p,data));
+ case 'net':return open('Resultado do período',ym,p.delta,period+' Entradas menos saídas. Pagamentos já refletidos no saldo aparecem à parte, sem duplicar o gasto.',[group('Cálculo',[item('Entradas',p.income),item('Saídas',-p.outflow)]),...incomeGroups(p),...expenseGroups(p,data)],refresh);
+ case 'cards':return open('Faturas de cartões',ym,p.cards,period+' Toque em uma fatura para ver compras e parcelas. Faturas já refletidas no saldo aparecem à parte.',expenseGroups(p,data,['cartao']));
  case 'life':return open('Contas e gastos à vista',ym,p.bills+p.direct,period,expenseGroups(p,data,['conta','direct']));
  case 'reserve':return open('Livre após margem',ym,reserve===null?'Margem não carregada':model.closing===null?'Saldo não informado':model.closing-reserve,'Saldo projetado menos a margem para imprevistos.',[group('Cálculo',[item('Saldo projetado',model.closing),item('Margem de imprevistos',reserve===null?null:-reserve)])]);
  case 'flash':return open('Benefício Flash',ym,p.flash,'Recarga prevista, separada do dinheiro livre.',[group('Recargas',FinanceOverview.incomeEntries(data,ym).filter(e=>e.flash).map(e=>incomeEntry(e)))]);
