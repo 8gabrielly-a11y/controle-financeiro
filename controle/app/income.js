@@ -27,6 +27,8 @@
      const amount=document.createElement('span');
      amount.textContent=(actual?'Recebido: ':'Estimado: ')+money((actual||estimate).valor_previsto);
      summary.append(title,amount);
+     if(actual){const confirmed=document.createElement('span');confirmed.className='monthly-income-confirmed';confirmed.textContent='✓ Confirmado';form.append(summary,confirmed);host.append(form);continue;}
+     if(month>data.today.slice(0,7)){form.append(summary);host.append(form);continue;}
 
      const label=document.createElement('label');
      label.textContent='Valor real (R$)';
@@ -38,7 +40,7 @@
      input.required=true;
      input.setAttribute('aria-label','Valor real de '+name+' (R$)');
      input.placeholder='A informar';
-     input.value=drafts.get(key)??actual?.valor_previsto??'';
+     input.value=drafts.get(key)??estimate.valor_previsto??'';
      input.oninput=()=>drafts.set(key,input.value);
      label.append(input);
 
@@ -46,14 +48,16 @@
      save.type='submit';
      save.className='button secondary';
      save.textContent='Salvar valor recebido';
-     const toggle=document.createElement('button');toggle.type='button';toggle.className='income-actual-toggle';toggle.textContent=actual?'Corrigir valor recebido':'Informar valor recebido';toggle.setAttribute('aria-expanded','false');
-     const editor=document.createElement('div');editor.className='monthly-income-editor';editor.hidden=true;editor.append(label,save);
+     const toggle=document.createElement('button');toggle.type='button';toggle.className='income-actual-toggle';toggle.textContent='Informar valor recebido';toggle.setAttribute('aria-expanded','false');
+     const dateLabel=document.createElement('label');dateLabel.textContent='Data do recebimento';const dateInput=document.createElement('input');dateInput.type='date';dateInput.required=true;dateInput.min=month+'-01';dateInput.max=[Statement.dueAt(month,31),data.today].sort()[0];dateInput.value=dateInput.max;dateLabel.append(dateInput);
+     const editor=document.createElement('div');editor.className='monthly-income-editor';editor.hidden=true;editor.append(label,dateLabel,save);
      const cancel=document.createElement('button');cancel.type='button';cancel.className='button secondary';cancel.textContent='Cancelar';cancel.onclick=()=>{editor.hidden=true;toggle.setAttribute('aria-expanded','false')};editor.append(cancel);
      toggle.onclick=()=>{editor.hidden=!editor.hidden;toggle.setAttribute('aria-expanded',String(!editor.hidden));if(!editor.hidden)input.focus()};
      form.append(summary,toggle,editor);
      form.onsubmit=async event=>{
        event.preventDefault();
        if(busy||!form.reportValidity())return;
+       if(FinanceOverview.incomeEntries(window.financeProjectionData,month).find(e=>e.estimate.id===estimate.id)?.actual){render();return;}
        const status=$('monthlyIncomeStatus');
        const value=Math.round(input.valueAsNumber*100)/100;
        busy=true;
@@ -61,10 +65,10 @@
        status.textContent='Salvando '+name+'…';
        try{
          const record={
-           nome:estimate.nome,valor_previsto:value,dia_recebimento:actual?.dia_recebimento||estimate.dia_recebimento||'a_confirmar',
+           nome:estimate.nome,valor_previsto:value,dia_recebimento:String(Number(dateInput.value.slice(-2))),
            recorrencia:'once',inicio:month,fim:month,conta_id:FinanceOverview.actualPrefix+estimate.id,ativa:'true'
          };
-         await window.financeSaveReceipt(record,actual?.id);
+         await window.financeSaveReceipt(record);
          drafts.delete(key);
          status.textContent='Valor real de '+name+' salvo.';
        }catch{
@@ -74,29 +78,6 @@
          input.disabled=save.disabled=false;
        }
      };
-     if(actual){
-       const clear=document.createElement('button');
-       clear.type='button';
-       clear.className='button secondary monthly-income-clear';
-       clear.textContent='Voltar à estimativa';
-       clear.onclick=async()=>{
-         if(busy)return;
-         busy=true;
-         clear.disabled=true;
-         const status=$('monthlyIncomeStatus');
-         try{
-           drafts.delete(key);
-           await window.financeDeleteReceipt(actual);
-           status.textContent='Estimativa de '+name+' restaurada.';
-         }catch{
-           status.textContent='Não foi possível restaurar a estimativa. Tente novamente.';
-         }finally{
-           busy=false;
-           clear.disabled=false;
-         }
-       };
-       editor.append(clear);
-     }
      host.append(form);
    }
  }
@@ -106,10 +87,10 @@
  $('realIncomeRepeat').addEventListener('change',duration);$('realIncomeDuration').addEventListener('change',duration);
  function showForm(record=null,standard=false){if(busy)return;editing=record;const inSettings=standard||location.hash==='#settings/income';(inSettings?defaults:panel).append($('incomeEditor'),$('realIncomeStatus'));$('realIncomeKind').value=FinanceIncome.kind(record||{nome:''},window.financeProjectionData?.receipts);$('realIncomeKind').disabled=String(record?.conta_id).startsWith('receita-mes:');$('incomeEditor').hidden=false;$('incomeEditorTitle').textContent=record?'Editar renda':'Nova renda';$('realIncomeName').value=record?.nome||'';$('realIncomeAmount').value=record?.valor_previsto??'';$('realIncomeRepeat').value=record?.recorrencia||(standard?'monthly_variable':'once');$('realIncomeRepeat').disabled=String(record?.conta_id).startsWith('receita-mes:');$('realIncomeMonth').value=record?.inicio||window.financeMonth;$('realIncomeMonth').disabled=String(record?.conta_id).startsWith('receita-mes:');$('realIncomeDuration').value=record?.fim&&record?.recorrencia!=='once'?'period':'open';$('realIncomeEnd').value=record?.fim||'';duration();$('realIncomeDayRule').value=['ultimo_util','5_util','a_confirmar'].includes(record?.dia_recebimento)?record.dia_recebimento:'fixed';$('realIncomeDayRule').onchange();$('realIncomeDay').value=/^\d+$/.test(record?.dia_recebimento||'')?record.dia_recebimento:'';$('incomeEditNote').textContent=record&&String(record.recorrencia).startsWith('monthly')?'Editar aqui altera o padrão mensal. Registre o valor recebido em Meu dinheiro.':'Deixe o dia em branco se a data ainda estiver a confirmar.';$('realIncomeStatus').textContent='';if(['ultimo_util','5_util'].includes(record?.dia_recebimento))$('incomeEditNote').textContent+=' Regra atual: '+FinanceOverview.receiptLabel(record.dia_recebimento)+'.';$('incomeEditor').scrollIntoView({block:'start',behavior:'smooth'})}
  function render(){const data=window.financeProjectionData;if(!data)return;const host=$('realIncomeList'),base=$('defaultIncomeList');host.replaceChildren();base.replaceChildren();
- function item(r,standard){const box=document.createElement('div');box.className='item income-row';const title=document.createElement('strong');title.textContent=(r.nome==='Renda mensal estimada'?'Salário estimado':r.nome)+' · '+money(r.valor_previsto);const note=document.createElement('span');const monthly=String(r.recorrencia).startsWith('monthly'),override=String(r.conta_id).startsWith('receita-mes:');note.textContent=(override?'Ajuste só deste mês':monthly?'Padrão mensal':'Entrada extra deste mês')+' · '+FinanceOverview.receiptLabel(r.dia_recebimento)+(standard?' · de '+r.inicio+(r.fim?' até '+r.fim:' · sem término'):'');box.append(title,note);const actions=document.createElement('div');actions.className='income-actions';
- if(standard||!monthly){const edit=document.createElement('button');edit.type='button';edit.className='button secondary';edit.textContent=standard?'Editar padrão':'Editar entrada';edit.onclick=()=>showForm(r,standard);actions.append(edit);}
- if(standard||!monthly){const remove=document.createElement('button');remove.type='button';remove.className='button secondary';remove.textContent=standard?'Excluir padrão':'Excluir entrada';remove.onclick=async()=>{if(busy||!await financeConfirmDelete(r.nome+' · '+money(r.valor_previsto),standard?'Exclui esta renda recorrente de todos os meses.':override?'O padrão mensal volta a ser considerado.':'Exclui esta entrada da projeção.'))return;busy=true;remove.disabled=true;try{await window.financeDeleteReceipt(r);$('incomeEditor').hidden=true;editing=null;render()}catch{$('realIncomeStatus').textContent='Não foi possível excluir a renda.';remove.disabled=false}finally{busy=false}};actions.append(remove)}box.append(actions);return box}
- const month=window.financeMonth;renderMonthlyIncome(data,month);const rows=FinanceOverview.incomeEntries(data,month).filter(entry=>!entry.flash).map(entry=>entry.estimate);for(const group of FinanceIncome.groups(rows,data.receipts)){const h=document.createElement('h3');h.textContent=group.label+' · '+money(group.total);host.append(h);for(const r of group.rows)host.append(item(r,false))}if(!rows.length)host.textContent='Nenhuma entrada prevista neste mês.';
+ function item(r,standard){const box=document.createElement('div');box.className='item income-row';const title=document.createElement('strong');title.textContent=(r.nome==='Renda mensal estimada'?(r.received?'Salário':'Salário estimado'):r.nome)+' · '+money(r.valor_previsto);const note=document.createElement('span');const monthly=String(r.recorrencia).startsWith('monthly'),override=String(r.conta_id).startsWith('receita-mes:');note.textContent=(r.received?'Recebido · confirmado':override?'Ajuste só deste mês':monthly?'Padrão mensal':'Entrada extra deste mês')+' · '+FinanceOverview.receiptLabel(r.dia_recebimento)+(standard?' · de '+r.inicio+(r.fim?' até '+r.fim:' · sem término'):'');box.append(title,note);const actions=document.createElement('div');actions.className='income-actions';
+ if(!r.received&&(standard||!monthly)){const edit=document.createElement('button');edit.type='button';edit.className='button secondary';edit.textContent=standard?'Editar padrão':'Editar entrada';edit.onclick=()=>showForm(r,standard);actions.append(edit);}
+ if(!r.received&&(standard||!monthly)){const remove=document.createElement('button');remove.type='button';remove.className='button secondary';remove.textContent=standard?'Excluir padrão':'Excluir entrada';remove.onclick=async()=>{if(busy||!await financeConfirmDelete(r.nome+' · '+money(r.valor_previsto),standard?'Exclui esta renda recorrente de todos os meses.':override?'O padrão mensal volta a ser considerado.':'Exclui esta entrada da projeção.'))return;busy=true;remove.disabled=true;try{await window.financeDeleteReceipt(r);$('incomeEditor').hidden=true;editing=null;render()}catch{$('realIncomeStatus').textContent='Não foi possível excluir a renda.';remove.disabled=false}finally{busy=false}};actions.append(remove)}box.append(actions);return box}
+ const month=window.financeMonth;renderMonthlyIncome(data,month);const rows=FinanceOverview.incomeEntries(data,month).filter(entry=>!entry.flash).map(({estimate,actual})=>actual?{...estimate,valor_previsto:actual.valor_previsto,dia_recebimento:actual.dia_recebimento||estimate.dia_recebimento,received:true}:estimate);for(const group of FinanceIncome.groups(rows,data.receipts)){const h=document.createElement('h3');h.textContent=group.label+' · '+money(group.total);host.append(h);for(const r of group.rows)host.append(item(r,false))}if(!rows.length)host.textContent='Nenhuma entrada prevista neste mês.';
  const standards=data.receipts.filter(r=>r.ativa!==false&&r.ativa!=='false'&&String(r.recorrencia).startsWith('monthly')&&r.conta_id!=='beneficio:flash'&&!/flash/i.test(r.nome));for(const r of standards)base.append(item(r,true));if(!standards.length)base.textContent='Nenhuma renda padrão cadastrada.';if($('incomeEditor').hidden)$('realIncomeStatus').textContent='Dados carregados da planilha. O padrão só muda quando você edita e salva.';
  }
  $('incomeNew').onclick=()=>showForm();$('incomeDefaultNew').onclick=()=>showForm(null,true);$('incomeCancel').onclick=()=>{if(busy)return;$('incomeEditor').hidden=true;editing=null;render()};
