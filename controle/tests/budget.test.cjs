@@ -29,7 +29,7 @@ assert.throws(()=>vm.runInContext('FinanceBudget.validate({cards:30,life:60,savi
 data.receipts=[];assert.equal(vm.runInContext("FinanceBudget.month(d,'2027-01').cardsPct",c),null);
 console.log('PASS: full-month allocation, no card/living double count, recurring vs extra income, benefits excluded, finite scholarships, monthly overrides, zero income and no mutations.');
 
-// Current cash uses only confirmed movements strictly after the reported balance, through today.
+// Current cash uses confirmed movements through today and the same cash-expense cutoff as the forecast.
 const actualData={
  cash:1000,cashKnown:true,cashDate:'2026-12-19',today:'2026-12-21',cards:[{id:'nu',name:'Nubank'}],bills:[{id:'rent',name:'Aluguel'}],
  receipts:[
@@ -53,6 +53,21 @@ const actualData={
 };
 c.actualData=actualData;
 const current=vm.runInContext('FinanceOverview.currentCash(actualData)',c);
-assert.equal(current.value,770);assert.equal(current.receipts.length,1);assert.equal(current.payments.length,1);assert.equal(current.direct.length,1);assert.equal(current.contributions.length,2);
+assert.equal(current.value,750);assert.equal(current.receipts.length,1);assert.equal(current.payments.length,1);assert.equal(current.direct.length,2);assert.equal(current.contributions.length,2);
 assert.equal(vm.runInContext('FinanceOverview.currentCash({...actualData,cashKnown:false}).value',c),null);
-console.log('PASS: calculated current cash separates confirmed movements from pending estimates and avoids repeating reference-day movements.');
+console.log('PASS: calculated current cash separates confirmed movements from pending estimates and counts direct expenses consistently with the forecast.');
+
+// Confirmed receipts without an exact date remain in estimated cash, and a cash reimbursement
+// for a Flash purchase is not itself a Flash benefit.
+actualData.receipts.push(
+ {id:'reimbursement',nome:'Reembolso compra Flash recebido no Santander',valor_previsto:125,recorrencia:'once',inicio:'2026-12',dia_recebimento:'a_confirmar',conta_id:'income-type:other'},
+ {id:'reimbursement-real',conta_id:'receita-real:reimbursement',valor_previsto:125,recorrencia:'once',inicio:'2026-12',dia_recebimento:'a_confirmar'},
+ {id:'bonus',nome:'13º',valor_previsto:300,recorrencia:'once',inicio:'2026-12',dia_recebimento:'a_confirmar'},
+ {id:'bonus-real',conta_id:'receita-real:bonus',valor_previsto:300,recorrencia:'once',inicio:'2026-12',dia_recebimento:'a_confirmar'}
+);
+const reconciled=vm.runInContext('FinanceOverview.currentCash(actualData)',c);
+assert.equal(reconciled.value,1175);
+assert.equal(reconciled.undatedReceipts.length,2);
+assert.equal(vm.runInContext("FinanceOverview.receiptsForMonth(actualData,'2026-12').find(r=>r.id==='reimbursement').received",c),true);
+assert.equal(vm.runInContext("FinanceOverview.incomeEntries(actualData,'2026-12').filter(e=>e.flash).length",c),1);
+console.log('PASS: undated confirmed income is included and flagged; reimbursements are classified as actual money.');

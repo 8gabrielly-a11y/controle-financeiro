@@ -15,7 +15,7 @@ const FinanceOverview=(()=>{
   function receiptLabel(rule){return rule==='ultimo_util'?'último dia útil do mês':rule==='5_util'?'5º dia útil':rule==='a_confirmar'||!rule?'data a confirmar':'dia '+rule}
   function receiptDate(month,rule){if(rule==='ultimo_util'||rule==='5_util'){const [y,m]=month.split('-').map(Number);let day=rule==='ultimo_util'?new Date(Date.UTC(y,m,0)).getUTCDate():1,count=0;for(;day>0&&day<=31;day+=rule==='ultimo_util'?-1:1){const date=new Date(Date.UTC(y,m-1,day));if(date.getUTCMonth()!==m-1)break;if(date.getUTCDay()!==0&&date.getUTCDay()!==6){count++;if(rule==='ultimo_util'||count===5)return dueAt(month,day)}}return ''}return dueAt(month,rule)}
   const actualPrefix='receita-real:';
-  const isFlash=r=>r.conta_id==='beneficio:flash'||/flash/i.test(r.nome);
+  const isFlash=r=>r.conta_id==='beneficio:flash'||(!String(r.conta_id||'').startsWith('income-type:')&&/^(?:recarga\s+|benefício\s+)?flash\b/i.test(String(r.nome||'').trim()));
   function incomeEntries(data,month){
     const rows=(data.receipts||[]).filter(r=>eligible(r,month));
     const adjustments=new Set();
@@ -37,9 +37,10 @@ const FinanceOverview=(()=>{
   function period(data,month){
     const referenceDate=data.cashDate||data.today,referenceMonth=referenceDate.slice(0,7),remaining=month===referenceMonth,issues=[];
     const receipts=receiptsForMonth(data,month);
-    const futureReceipts=receipts.filter(x=>{if(!remaining)return true;if(x.dia_recebimento==='a_confirmar')return true;const date=receiptDate(month,x.dia_recebimento);return date>referenceDate});
+    const futureReceipts=receipts.filter(x=>{if(!remaining)return true;const date=receiptDate(month,x.dia_recebimento);return !date||date>referenceDate});
     // The reference balance already contains prior receipts; do not add a full salary twice.
-    if(futureReceipts.some(x=>x.dia_recebimento==='a_confirmar'))issues.push('Há entradas previstas com data a confirmar. Elas entram no total do mês, mas podem chegar depois dos vencimentos.');
+    if(futureReceipts.some(x=>!x.received&&!receiptDate(month,x.dia_recebimento)))issues.push('Há entradas previstas com data a confirmar. Elas entram no total do mês, mas podem chegar depois dos vencimentos.');
+    if(remaining&&futureReceipts.some(x=>x.received&&!receiptDate(month,x.dia_recebimento)))issues.push('Há recebimentos confirmados sem data exata. São considerados após o saldo informado até a conciliação.');
     if(futureReceipts.some(x=>['ultimo_util','5_util'].includes(x.dia_recebimento)))issues.push('Datas em dias úteis são estimadas de segunda a sexta, sem feriados. Você pode conferir a regra de recebimento nas rendas padrão.');
     const income=cash(futureReceipts.reduce((n,r)=>n+cents(r.valor_previsto),0));
     const paid=(key)=>{const p=typeof FinancePayments!=='undefined'?FinancePayments.find(data.payments,key,month):[...data.payments].reverse().find(p=>p.conta_a_pagar_id===key&&String(p.data_vencimento).slice(0,7)===month&&p.status==='pago');return p?.status==='pago'?p:null};
@@ -66,7 +67,8 @@ const FinanceOverview=(()=>{
     const flash=cash(benefit.reduce((n,r)=>n+cents(r.valor_previsto),0));
     return {month,remaining,referenceDate,income,bills,cards,direct,directRecords,contributions,goals,outflow,delta,dueRows,receipts:futureReceipts,flash,issues,uncertain:unknown.length>0||!remaining&&!receipts.length};
   }
-  // Reconcile the last reported cash balance with dated, confirmed movements only.
+  // Reconcile the reported balance with confirmed movements. Undated confirmed receipts
+  // are included on the same basis as the month-end forecast, and flagged for reconciliation.
   function currentCash(data){
     const referenceDate=data.cashDate||data.today,today=data.today,receipts=[],payments=[],direct=[],contributions=[];
     const after=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&d>referenceDate&&d<=today;
@@ -75,7 +77,7 @@ const FinanceOverview=(()=>{
     const months=new Set((data.receipts||[]).filter(r=>String(r.conta_id).startsWith(actualPrefix)).map(r=>String(r.inicio).slice(0,7)));
     for(const month of months){if(!/^\d{4}-\d{2}$/.test(month))continue;for(const e of incomeEntries(data,month)){
       if(e.flash||!e.actual||!valid(e.actual.valor_previsto))continue;
-      const date=receiptDate(month,e.actual.dia_recebimento);if(after(date))receipts.push({name:e.estimate.nome,date,amount:Number(e.actual.valor_previsto)});
+      const date=receiptDate(month,e.actual.dia_recebimento||e.estimate.dia_recebimento);const undated=!date&&month>=referenceDate.slice(0,7)&&month<=today.slice(0,7);if(after(date)||undated)receipts.push({name:e.estimate.nome,date,amount:Number(e.actual.valor_previsto),undated});
     }}
     const canonical=new Map(),historical=[];
     for(const p of data.payments||[]){if(p.status==='pago')canonical.set(p.conta_a_pagar_id+'|'+String(p.data_vencimento).slice(0,7),p);else if(p.status==='registrado')historical.push(p)}
@@ -87,10 +89,10 @@ const FinanceOverview=(()=>{
       const bill=(data.bills||[]).find(b=>b.id===p.conta_a_pagar_id);
       payments.push({name:card?'Fatura '+card.name:bill?.name||(String(p.conta_a_pagar_id).startsWith('cartao:')?'Fatura de cartão':'Conta paga'),date:p.pago_em,amount:Number(p.valor_pago)});
     }
-    for(const r of data.records||[]){if(['Conta','Dinheiro'].includes(r.payment)&&after(r.date)&&valid(r.value))direct.push(r)}
-    for(const r of data.contributions||[]){if(after(r.data)&&valid(r.valor))contributions.push(r)}
+    for(const r of data.records||[]){if(['Conta','Dinheiro'].includes(r.payment)&&r.date&&r.date>=referenceDate&&r.date<=today&&valid(r.value))direct.push(r)}
+    for(const r of data.contributions||[]){if(r.data&&r.data>=referenceDate&&r.data<=today&&valid(r.valor))contributions.push(r)}
     const value=cash(cents(data.cash)+receipts.reduce((n,r)=>n+cents(r.amount),0)-payments.reduce((n,r)=>n+cents(r.amount),0)-direct.reduce((n,r)=>n+cents(r.value),0)-contributions.reduce((n,r)=>n+(r.tipo==='retirada'?-1:1)*cents(r.valor),0));
-    return {value,referenceDate,today,receipts,payments,direct,contributions};
+    return {value,referenceDate,today,receipts,payments,direct,contributions,undatedReceipts:receipts.filter(r=>r.undated)};
   }
   function calculate(data,selectedMonth){
     const referenceDate=data.cashDate||data.today,referenceMonth=referenceDate.slice(0,7),selected=period(data,selectedMonth);let running=data.cashKnown?cents(data.cash):null;const distance=monthNumber(selectedMonth)-monthNumber(referenceMonth),count=Math.max(6,Math.min(120,distance)),timeline=[];
