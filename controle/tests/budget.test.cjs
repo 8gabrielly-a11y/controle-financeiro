@@ -71,3 +71,14 @@ assert.equal(reconciled.undatedReceipts.length,2);
 assert.equal(vm.runInContext("FinanceOverview.receiptsForMonth(actualData,'2026-12').find(r=>r.id==='reimbursement').received",c),true);
 assert.equal(vm.runInContext("FinanceOverview.incomeEntries(actualData,'2026-12').filter(e=>e.flash).length",c),1);
 console.log('PASS: undated confirmed income is included and flagged; reimbursements are classified as actual money.');
+
+// A confirmed receipt can carry a known latest possible date without inventing an exact day.
+actualData.receipts.find(r=>r.id==='reimbursement-real').dia_recebimento='ate:21';
+actualData.receipts.find(r=>r.id==='bonus-real').dia_recebimento='ate:21';
+assert.equal(vm.runInContext("FinanceOverview.receiptDate('2026-12','ate:21')",c),'2026-12-21');
+assert.match(vm.runInContext("FinanceOverview.receiptLabel('ate:21')",c),/recebido até dia 21/);
+const reconciledSnapshot=vm.runInContext("FinanceOverview.currentCash({...actualData,cash:1000,cashDate:'2026-12-22',today:'2026-12-22',records:[],contributions:[]})",c);
+assert.equal(reconciledSnapshot.value,1000);
+assert.equal(reconciledSnapshot.undatedReceipts.length,0);
+assert.equal(vm.runInContext("FinanceOverview.period({...actualData,cashDate:'2026-12-22',today:'2026-12-22',cards:[],bills:[],records:[],contributions:[]},'2026-12').receipts.some(r=>r.id==='reimbursement'||r.id==='bonus')",c),false);
+console.log('PASS: receipts confirmed by the balance date are not added twice.');

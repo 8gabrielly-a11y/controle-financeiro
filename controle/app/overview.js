@@ -12,8 +12,8 @@ const FinanceOverview=(()=>{
       const invoiceAmount=cash(entries.reduce((n,e)=>n+cents(e.amount),0));return {id:'cartao:'+card.id+':'+month,name:'Fatura '+card.name,kind:'cartao',amount:Math.max(0,invoiceAmount),credit:Math.min(0,invoiceAmount),date:entries[0]?.dueDate||dueAt(month,card.due),estimated:entries.some(x=>x.projected),hasEntries:entries.length>0};
     }).filter(x=>x.hasEntries);
   }
-  function receiptLabel(rule){return rule==='ultimo_util'?'último dia útil do mês':rule==='5_util'?'5º dia útil':rule==='a_confirmar'||!rule?'data a confirmar':'dia '+rule}
-  function receiptDate(month,rule){if(rule==='ultimo_util'||rule==='5_util'){const [y,m]=month.split('-').map(Number);let day=rule==='ultimo_util'?new Date(Date.UTC(y,m,0)).getUTCDate():1,count=0;for(;day>0&&day<=31;day+=rule==='ultimo_util'?-1:1){const date=new Date(Date.UTC(y,m-1,day));if(date.getUTCMonth()!==m-1)break;if(date.getUTCDay()!==0&&date.getUTCDay()!==6){count++;if(rule==='ultimo_util'||count===5)return dueAt(month,day)}}return ''}return dueAt(month,rule)}
+  function receiptLabel(rule){if(/^ate:\d{1,2}$/.test(String(rule)))return 'recebido até dia '+String(rule).slice(4)+' (data exata não informada)';return rule==='ultimo_util'?'último dia útil do mês':rule==='5_util'?'5º dia útil':rule==='a_confirmar'||!rule?'data a confirmar':'dia '+rule}
+  function receiptDate(month,rule){if(/^ate:\d{1,2}$/.test(String(rule)))return dueAt(month,Number(String(rule).slice(4)));if(rule==='ultimo_util'||rule==='5_util'){const [y,m]=month.split('-').map(Number);let day=rule==='ultimo_util'?new Date(Date.UTC(y,m,0)).getUTCDate():1,count=0;for(;day>0&&day<=31;day+=rule==='ultimo_util'?-1:1){const date=new Date(Date.UTC(y,m-1,day));if(date.getUTCMonth()!==m-1)break;if(date.getUTCDay()!==0&&date.getUTCDay()!==6){count++;if(rule==='ultimo_util'||count===5)return dueAt(month,day)}}return ''}return dueAt(month,rule)}
   const actualPrefix='receita-real:';
   const isFlash=r=>r.conta_id==='beneficio:flash'||(!String(r.conta_id||'').startsWith('income-type:')&&/^(?:recarga\s+|benefício\s+)?flash\b/i.test(String(r.nome||'').trim()));
   function incomeEntries(data,month){
